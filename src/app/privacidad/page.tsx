@@ -118,7 +118,8 @@ export default function PrivacidadPage() {
       <Seccion titulo="In English">
         <p>
           {APP_NAME} is a personal job-search assistant. Its Chrome extension fills job application forms (Greenhouse, Lever, Ashby) and freelance proposals
-          (Workana, Upwork, Freelancer.com) with your own {APP_NAME} profile, and only when you ask. It never submits anything for you. It talks only to your{" "}
+          (Workana, Upwork, Freelancer.com) with your own {APP_NAME} profile, and only when you ask. On any other site it runs only on the tab where you click its
+          icon (the &quot;activeTab&quot; and &quot;scripting&quot; permissions). It never submits anything for you. It talks only to your{" "}
           {APP_NAME} server, stores only that server address and a connection token in the extension&apos;s local storage, and sends your data to no third party.
           When you click «Guardar CV en Word», it saves that CV to a dated folder inside your Downloads folder and deletes only CVs it saved there more than a
           day ago (the &quot;downloads&quot; permission); it never reads or touches any other file.
