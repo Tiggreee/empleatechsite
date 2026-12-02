@@ -71,6 +71,21 @@ async function guardarCv(nombre: unknown, base64: unknown): Promise<{ ruta: stri
   return { ruta, borrados };
 }
 
+/**
+ * Clic en el icono: activa el autollenado en cualquier sitio. `activeTab` da acceso solo a esa pestaña y solo por tu
+ * clic; no pide permiso permanente sobre todas las páginas.
+ */
+async function activarEn(tabId: number) {
+  const target = { tabId, allFrames: true };
+  await chrome.scripting.executeScript({ target, files: ["contenido.js"] });
+  await chrome.scripting.executeScript({ target, func: () => (globalThis as { empleatechActivar?: () => void }).empleatechActivar?.() });
+}
+
+chrome.action.onClicked.addListener((tab) => {
+  // En páginas de Chrome (ajustes, la tienda) no se puede inyectar nada: no hay qué llenar.
+  if (tab.id !== undefined) void activarEn(tab.id).catch(() => undefined);
+});
+
 chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
   // Solo nuestros propios scripts de contenido; nunca otra extensión.
   if (remitente.id !== chrome.runtime.id) return false;

@@ -148,6 +148,22 @@ test.describe("Extensión de Chrome", () => {
     await expect(page.getByText("Payments API for an online store", { exact: true })).toBeVisible();
   });
 
+  test("ofrece llenar aunque el formulario aparezca mucho después de cargar la página", async () => {
+    test.setTimeout(60_000);
+    const TARDIO = "https://jobs.lever.co/wizeline/tardio";
+    const campos = '<input name="first_name"><input name="last_name"><input name="email">';
+    const html = `<!doctype html><html><body><main></main><script>setTimeout(() => { document.querySelector("main").innerHTML = '${campos}'; }, 22000)</script></body></html>`;
+
+    contexto = await chromium.launchPersistentContext(path.join(os.tmpdir(), `empleatech-ext-${Date.now()}`), {
+      channel: "chromium",
+      args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+    });
+    await contexto.route(TARDIO, (r) => r.fulfill({ contentType: "text/html", body: html }));
+    const sitio = await contexto.newPage();
+    await sitio.goto(TARDIO);
+    await expect(sitio.getByRole("button", { name: "Llenar con EmpleaTech" })).toBeVisible({ timeout: 35_000 });
+  });
+
   test("se conecta con un botón desde Autollenado, sin copiar nada a las opciones", async ({ baseURL }) => {
     contexto = await chromium.launchPersistentContext(path.join(os.tmpdir(), `empleatech-ext-${Date.now()}`), {
       channel: "chromium",

@@ -42,9 +42,19 @@ const ESTILOS = `
 
 export class Panel {
   private readonly cuerpo: HTMLElement;
+  private readonly host: HTMLElement;
+
+  /** Falso si lo cerraste o la página lo quitó. */
+  get visible() {
+    return this.host.isConnected;
+  }
+
+  cerrar() {
+    this.host.remove();
+  }
 
   constructor() {
-    const host = document.createElement("div");
+    const host = (this.host = document.createElement("div"));
     host.id = "empleatech-panel";
     const raiz = host.attachShadow({ mode: "open" });
     raiz.innerHTML = `<style>${ESTILOS}</style>
