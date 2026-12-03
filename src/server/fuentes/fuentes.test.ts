@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Consulta, ContextoFuente } from "@/core/vacantes/fuentes";
 import { mapearArbeitnow, mapearGetOnBoard, mapearHimalayas, mapearJobicy, mapearRemoteOk, mapearRemotive } from "./agregadores";
 import { mapearAdzuna, mapearJooble, mapearUsaJobs, paisAdzuna } from "./con-clave";
 import { greenhouse, mapearAshby, mapearGreenhouse, mapearLever, tokensValidos } from "./empresas";
+import { EMPRESAS_INICIALES } from "./index";
 
 // Respuestas sintéticas con la misma forma que las APIs reales (verificada en vivo con vivo.test.ts).
 
@@ -144,6 +145,26 @@ describe("tableros de empresas", () => {
     const c: Consulta = { palabras: [], soloRemoto: false, paises: [], empresas: { greenhouse: ["rota", "gitlab"] }, maxPorFuente: 10 };
     await expect(greenhouse.buscar(c, ctx)).resolves.toEqual([]);
     expect(urls).toEqual(["https://boards-api.greenhouse.io/v1/boards/rota/jobs?content=true", "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true"]);
+  });
+
+  it("un tablero lento se queda fuera sin tumbar a los demás", async () => {
+    vi.useFakeTimers();
+    try {
+      const ctx: ContextoFuente = {
+        http: { json: (u) => (u.includes("lenta") ? new Promise(() => {}) : Promise.resolve({ jobs: [{ id: 1, title: "Dev", absolute_url: "https://job-boards.greenhouse.io/gitlab/jobs/1" }] })) },
+        claves: {},
+        ahora: new Date(),
+      };
+      const r = greenhouse.buscar({ palabras: [], soloRemoto: false, paises: [], empresas: { greenhouse: ["lenta", "gitlab"] }, maxPorFuente: 10 }, ctx);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(r).resolves.toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("la lista inicial cabe completa: identificadores válidos y sin repetir", () => {
+    for (const tokens of Object.values(EMPRESAS_INICIALES)) expect(tokensValidos(tokens)).toEqual(tokens);
   });
 });
 

@@ -3,6 +3,9 @@ import type { FuenteId, Vacante } from "./vacante";
 /** Plataformas que publican el tablero de empleos de cada empresa (hay que decirles qué empresas consultar). */
 export type FuenteDeEmpresas = Extract<FuenteId, "greenhouse" | "lever" | "ashby">;
 
+/** Tableros de empresas que se consultan como máximo en cada plataforma. */
+export const MAX_EMPRESAS = 50;
+
 export interface Consulta {
   /** Palabras del puesto buscado («backend», «node», «data analyst»…). Basta con que coincida una. */
   palabras: string[];

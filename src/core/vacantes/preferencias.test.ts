@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { leerPerfil } from "../perfil/estructurado";
 import { sanitizarRespuestas } from "../perfil/respuestas";
-import { FUENTES_INICIALES, consultaDe, palabrasDelPerfil, preferenciasIniciales, sanitizarPreferencias } from "./preferencias";
+import { MAX_EMPRESAS } from "./fuentes";
+import { FUENTES_INICIALES, consultaDe, palabrasDelPerfil, preferenciasIniciales, sanitizarPreferencias, sumarEmpresasNuevas } from "./preferencias";
 
 const EMPRESAS = { greenhouse: ["gitlab"], lever: [], ashby: [] };
 
@@ -25,6 +26,23 @@ describe("preferencias de búsqueda", () => {
     expect(p.empresas.lever).toEqual(["toptal"]);
     expect(p.empresas.greenhouse).toEqual(["gitlab"]);
     expect(p.maxPorFuente).toBe(200);
+  });
+
+  it("quien ya guardó sus preferencias recibe las empresas nuevas una sola vez, sin recuperar las que quitó", () => {
+    const base = preferenciasIniciales(undefined, sanitizarRespuestas({}), EMPRESAS);
+    const nuevas = { greenhouse: ["canonical"], lever: ["metabase"], ashby: ["nubank"] };
+    const vieja = { empresas: { greenhouse: ["wizeline"], lever: [], ashby: ["kueski", "nubank"] } };
+    const p = sanitizarPreferencias(sumarEmpresasNuevas(vieja, nuevas), base);
+    expect(p.empresas).toEqual({ greenhouse: ["wizeline", "canonical"], lever: [], ashby: ["kueski", "nubank"] });
+    // Ya guardada con la lista actual: quitar una de las nuevas es definitivo.
+    const sinCanonical = { ...p, empresas: { ...p.empresas, greenhouse: ["wizeline"] } };
+    expect(sumarEmpresasNuevas(sinCanonical, nuevas)).toBe(sinCanonical);
+  });
+
+  it("caben más de 25 tableros por plataforma, hasta el máximo", () => {
+    const base = preferenciasIniciales(undefined, sanitizarRespuestas({}), EMPRESAS);
+    const muchas = Array.from({ length: MAX_EMPRESAS + 5 }, (_, i) => `empresa${i}`);
+    expect(sanitizarPreferencias({ empresas: { greenhouse: muchas } }, base).empresas.greenhouse).toHaveLength(MAX_EMPRESAS);
   });
 
   it("la consulta usa los países donde puedes trabajar", () => {

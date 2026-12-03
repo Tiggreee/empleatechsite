@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RESPUESTAS_VACIAS, sanitizarRespuestas } from "../perfil/respuestas";
-import { buscarVacantes, coincidePalabras, deduplicar, huellaPuntaje, ordenar, palabrasDeLaBusqueda, pasaFiltros, puntuar, terminosDelCv } from "./busqueda";
+import { buscarVacantes, coincidePalabras, deduplicar, huellaPuntaje, ordenar, palabrasDeLaBusqueda, pasaFiltros, puntuar, repartirPorEmpresa, terminosDelCv } from "./busqueda";
 import { INFO_FUENTES, type Consulta, type ContextoFuente, type FuenteVacantes } from "./fuentes";
 import { paisesDeTexto } from "./paises";
 import { atsDeUrl, claveDuplicado, completarVacante, crearVacante, htmlATexto, modalidadDeTexto, salarioDeTexto, type Vacante } from "./vacante";
@@ -48,6 +48,7 @@ describe("normalización de vacantes", () => {
     expect(modalidadDeTexto("Remote, Bangalore")).toBe("remoto");
     expect(modalidadDeTexto("Híbrido CDMX")).toBe("hibrido");
     expect(modalidadDeTexto("On-site in Berlin")).toBe("presencial");
+    expect(modalidadDeTexto("Home Based - Americas")).toBe("remoto");
     expect(atsDeUrl("https://job-boards.greenhouse.io/gitlab/jobs/1")).toBe("greenhouse");
     expect(atsDeUrl("https://acme.wd5.myworkdayjobs.com/x")).toBe("workday");
     expect(atsDeUrl("https://remotive.com/x")).toBeUndefined();
@@ -162,6 +163,19 @@ describe("buscarVacantes", () => {
     expect(llamadas).toBe(0);
     expect(r.reporte[0]).toMatchObject({ estado: "omitida", detalle: "consultada hace poco; disponible en 300 min" });
     expect(r.reporte[1]).toMatchObject({ estado: "omitida", detalle: "requiere clave (ADZUNA_APP_ID, ADZUNA_APP_KEY)" });
+  });
+
+  it("en los tableros de empresas, el máximo se reparte entre empresas y primero van las de tu país", async () => {
+    const lista = [
+      v({ idExterno: "a1", empresa: "Grande", titulo: "Backend 1", publicadaEn: "2026-09-03T00:00:00Z" }),
+      v({ idExterno: "a2", empresa: "Grande", titulo: "Backend 2", publicadaEn: "2026-09-02T00:00:00Z" }),
+      v({ idExterno: "a3", empresa: "Grande", titulo: "Backend 3", publicadaEn: "2026-09-01T00:00:00Z" }),
+      v({ idExterno: "b1", empresa: "Chica", titulo: "Backend 4", publicadaEn: "2026-09-04T00:00:00Z" }),
+      v({ idExterno: "b2", empresa: "Chica", titulo: "Backend 5", paises: ["MX"], publicadaEn: "2026-01-01T00:00:00Z" }),
+    ];
+    expect(repartirPorEmpresa(lista, ["MX"]).map((x) => x.titulo)).toEqual(["Backend 1", "Backend 5", "Backend 2", "Backend 4", "Backend 3"]);
+    const r = await buscarVacantes([{ info: INFO_FUENTES.greenhouse, buscar: async () => lista }], { ...consulta, empresas: { greenhouse: ["x"] }, maxPorFuente: 2 }, ctx);
+    expect(r.vacantes.map((x) => x.empresa).sort()).toEqual(["Chica", "Grande"]);
   });
 
   it("corta las fuentes que no responden a tiempo", async () => {
