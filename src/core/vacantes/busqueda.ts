@@ -347,7 +347,21 @@ export interface OpcionesBusqueda {
   timeoutMs?: number;
 }
 
-function conTiempoLimite<T>(p: Promise<T>, ms: number): Promise<T> {
+/**
+ * Turnos entre empresas antes de cortar por el máximo de la plataforma: sin esto, los primeros tableros de la lista lo
+ * llenan y los demás nunca salen. De cada empresa van primero las que nombran tu país y luego las más recientes.
+ */
+export function repartirPorEmpresa(vacantes: Vacante[], paises: string[]): Vacante[] {
+  const nombraTuPais = (v: Vacante) => Number(v.paises.some((p) => paises.includes(p)));
+  const grupos = new Map<string, Vacante[]>();
+  for (const v of vacantes) grupos.set(v.empresa, [...(grupos.get(v.empresa) ?? []), v]);
+  const turnos = [...grupos.values()].flatMap((g) =>
+    g.sort((a, b) => nombraTuPais(b) - nombraTuPais(a) || (b.publicadaEn ?? "").localeCompare(a.publicadaEn ?? "")).map((v, turno) => ({ v, turno })),
+  );
+  return turnos.sort((a, b) => a.turno - b.turno).map((x) => x.v);
+}
+
+export function conTiempoLimite<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error(`sin respuesta en ${Math.round(ms / 1000)} s`)), ms);
     p.then(
@@ -389,7 +403,8 @@ export async function buscarVacantes(
       }
       try {
         const crudas = await conTiempoLimite(f.buscar(c, ctx), opciones.timeoutMs ?? 20_000);
-        const aceptadas = crudas.filter((v) => coincidePalabras(v, palabras) && pasaFiltros(v, c).ok).slice(0, c.maxPorFuente);
+        const utiles = crudas.filter((v) => coincidePalabras(v, palabras) && pasaFiltros(v, c).ok);
+        const aceptadas = (f.info.necesitaEmpresas ? repartirPorEmpresa(utiles, c.paises) : utiles).slice(0, c.maxPorFuente);
         return { reporte: { ...base, estado: "ok", encontradas: crudas.length, aceptadas: aceptadas.length }, vacantes: aceptadas };
       } catch (e) {
         return { reporte: { ...base, estado: "error", detalle: e instanceof Error ? e.message.slice(0, 200) : "error desconocido" }, vacantes: [] };

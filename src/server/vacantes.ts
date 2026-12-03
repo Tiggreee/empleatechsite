@@ -18,14 +18,14 @@ import {
   type VacantePuntuada,
 } from "@/core/vacantes/busqueda";
 import { oportunidades, type Oportunidad } from "@/core/vacantes/oportunidades";
-import { consultaDe, preferenciasIniciales, sanitizarPreferencias, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
+import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarEmpresasNuevas, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
 import { FUENTES, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
 import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { calcularAprendizaje } from "./aprendizaje";
 import { loadState } from "./app-state";
 import { getPool, withTransaction } from "./db";
-import { ADAPTADORES, EMPRESAS_INICIALES, contextoReal } from "./fuentes";
+import { ADAPTADORES, EMPRESAS_AGREGADAS, EMPRESAS_INICIALES, contextoReal } from "./fuentes";
 import { contextoFalso } from "./fuentes/falsas";
 
 export const ESTADOS_VACANTE = ["nueva", "guardada", "descartada"] as const;
@@ -66,7 +66,7 @@ export async function leerPreferencias(): Promise<PreferenciasBusqueda> {
   const cv = activo ? estructuradoDe(activo) : undefined;
   const base = preferenciasIniciales(cv, respuestasConElCv(perfil.respuestas, cv, new Date()), EMPRESAS_INICIALES);
   const guardadas = fila.rows[0]?.busqueda_json;
-  return guardadas && Object.keys(guardadas).length ? sanitizarPreferencias(guardadas, base) : base;
+  return guardadas && Object.keys(guardadas).length ? sanitizarPreferencias(sumarEmpresasNuevas(guardadas, EMPRESAS_AGREGADAS), base) : base;
 }
 
 export async function guardarPreferencias(crudo: unknown): Promise<PreferenciasBusqueda> {
