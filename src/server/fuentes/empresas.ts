@@ -1,10 +1,12 @@
 import { decodificarEntidades } from "@/core/analisis/texto";
-import { INFO_FUENTES, type Consulta, type ContextoFuente, type FuenteDeEmpresas, type FuenteVacantes } from "@/core/vacantes/fuentes";
+import { conTiempoLimite } from "@/core/vacantes/busqueda";
+import { INFO_FUENTES, MAX_EMPRESAS, type Consulta, type ContextoFuente, type FuenteDeEmpresas, type FuenteVacantes } from "@/core/vacantes/fuentes";
 import { paisesDeTexto } from "@/core/vacantes/paises";
 import { crearVacante, fechaIso, htmlATexto, modalidadDeTexto, salarioDeTexto, type Modalidad, type Vacante } from "@/core/vacantes/vacante";
 import { arr, definidas, nombreDeTablero, num, obj, str, strs } from "./json";
 
-const MAX_EMPRESAS = 25;
+/** Menor que el límite de la fuente completa (20 s): un tablero lento se queda fuera y los demás sí llegan. */
+const TOPE_TABLERO_MS = 15_000;
 /** Identificador de tablero: solo letras, números, guiones. Nunca se arma una URL con texto libre. */
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/i;
 
@@ -15,7 +17,7 @@ export function tokensValidos(tokens: string[] | undefined): string[] {
 /** Consulta cada tablero por separado; una empresa que falle (tablero cerrado, renombrado) no tumba a las demás. */
 async function porEmpresa(fuente: FuenteDeEmpresas, c: Consulta, fn: (token: string) => Promise<Vacante[]>): Promise<Vacante[]> {
   const tokens = tokensValidos(c.empresas[fuente]);
-  const res = await Promise.allSettled(tokens.map(fn));
+  const res = await Promise.allSettled(tokens.map((t) => conTiempoLimite(fn(t), TOPE_TABLERO_MS)));
   const ok = res.filter((r): r is PromiseFulfilledResult<Vacante[]> => r.status === "fulfilled");
   if (!ok.length && res.length) {
     const primero = res.find((r): r is PromiseRejectedResult => r.status === "rejected");

@@ -1,7 +1,7 @@
 import type { PerfilJson } from "../perfil/estructurado";
 import type { Respuestas } from "../perfil/respuestas";
 import { AJUSTES_COLA_INICIALES } from "./cola";
-import { MAX_FUENTES_ACTIVAS, esFuenteFreelance, type Consulta, type FuenteDeEmpresas } from "./fuentes";
+import { MAX_EMPRESAS, MAX_FUENTES_ACTIVAS, esFuenteFreelance, type Consulta, type FuenteDeEmpresas } from "./fuentes";
 import { FUENTES, type FuenteId } from "./vacante";
 
 export interface PreferenciasBusqueda {
@@ -18,6 +18,27 @@ export interface PreferenciasBusqueda {
   metaDiaria: number;
   metaFreelance: number;
   topePorFuente: number;
+  /** Con qué versión de la lista inicial de empresas se guardaron (ver sumarEmpresasNuevas). */
+  catalogoEmpresas?: number;
+}
+
+/** Súbela al agregar empresas a la lista inicial: quien ya guardó sus preferencias las recibe una sola vez. */
+const CATALOGO_EMPRESAS = 2;
+
+/**
+ * Suma a unas preferencias guardadas con una lista anterior las empresas agregadas después. Respeta lo que quitaste (solo
+ * entran las nuevas) y no rellena una plataforma que dejaste sin empresas.
+ */
+export function sumarEmpresasNuevas(guardadas: unknown, nuevas: Record<FuenteDeEmpresas, string[]>): unknown {
+  if (typeof guardadas !== "object" || guardadas === null) return guardadas;
+  const o = guardadas as { catalogoEmpresas?: unknown; empresas?: Partial<Record<FuenteDeEmpresas, unknown>> };
+  if (o.catalogoEmpresas === CATALOGO_EMPRESAS || !o.empresas) return guardadas;
+  const empresas = { ...o.empresas };
+  for (const k of Object.keys(nuevas) as FuenteDeEmpresas[]) {
+    const tuyas = empresas[k];
+    if (Array.isArray(tuyas) && tuyas.length) empresas[k] = [...new Set([...tuyas, ...nuevas[k]])];
+  }
+  return { ...o, empresas };
 }
 
 /** Arranque sensato para LatAm: dos fuentes de la región, dos remotas y los tableros oficiales de empresas. */
@@ -38,7 +59,7 @@ export function sanitizarPreferencias(crudo: unknown, porDefecto: PreferenciasBu
   // El tope aplica a las plataformas de empleo; los proyectos freelance son un extra aparte.
   const fuentes = validas ? [...validas.filter((f) => !esFuenteFreelance(f)).slice(0, MAX_FUENTES_ACTIVAS), ...validas.filter(esFuenteFreelance)] : porDefecto.fuentes;
   const e = (typeof o.empresas === "object" && o.empresas !== null ? o.empresas : {}) as Record<string, unknown>;
-  const tokens = (k: FuenteDeEmpresas) => (Array.isArray(e[k]) ? lista(e[k], 25, 80).map((t) => t.toLowerCase()).filter((t) => TOKEN.test(t)) : porDefecto.empresas[k]);
+  const tokens = (k: FuenteDeEmpresas) => (Array.isArray(e[k]) ? lista(e[k], MAX_EMPRESAS, 80).map((t) => t.toLowerCase()).filter((t) => TOKEN.test(t)) : porDefecto.empresas[k]);
   const entero = (x: unknown, def: number, min: number, maxV: number) =>
     Math.max(min, Math.min(maxV, typeof x === "number" && Number.isFinite(x) ? Math.round(x) : def));
   const max = entero(o.maxPorFuente, porDefecto.maxPorFuente, 5, 200);
@@ -52,6 +73,7 @@ export function sanitizarPreferencias(crudo: unknown, porDefecto: PreferenciasBu
     metaDiaria: entero(o.metaDiaria, porDefecto.metaDiaria, 1, 100),
     metaFreelance: entero(o.metaFreelance, porDefecto.metaFreelance, 0, 50),
     topePorFuente: entero(o.topePorFuente, porDefecto.topePorFuente, 1, 50),
+    catalogoEmpresas: CATALOGO_EMPRESAS,
   };
 }
 
@@ -83,6 +105,7 @@ export function preferenciasIniciales(perfil: PerfilJson | undefined, respuestas
     metaDiaria: AJUSTES_COLA_INICIALES.metaDiaria,
     metaFreelance: AJUSTES_COLA_INICIALES.metaFreelance,
     topePorFuente: AJUSTES_COLA_INICIALES.topePorFuente,
+    catalogoEmpresas: CATALOGO_EMPRESAS,
   };
 }
 

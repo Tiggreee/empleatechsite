@@ -22,15 +22,31 @@ export const ADAPTADORES: Record<FuenteId, FuenteVacantes> = {
   braintrust,
 };
 
-/** Tableros verificados (con vacantes publicadas) para empezar; el usuario puede cambiarlos. */
-/**
- * Primero las que contratan en México o LatAm (verificado en sus tableros: Clara, Sezzle y Stripe tienen decenas de
- * vacantes ahí; Wizeline, Kavak, Kueski, Belvo, Blue Coding y Spin by OXXO, varias), luego remotas globales.
- */
-export const EMPRESAS_INICIALES: Record<FuenteDeEmpresas, string[]> = {
+/** La primera lista: con ella se guardaron las preferencias que aún no dicen su versión de catálogo. */
+const EMPRESAS_V1: Record<FuenteDeEmpresas, string[]> = {
   greenhouse: ["wizeline", "clara", "sezzle", "spin", "stripe", "gitlab", "twilio", "okta", "cloudflare", "mongodb"],
   lever: ["kavak", "bluecoding", "toptal"],
   ashby: ["kueski", "belvo", "supabase", "posthog", "zapier"],
+};
+
+/**
+ * Agregadas el 2026-12-03, cada una con al menos una vacante de tecnología en México, LatAm/Américas o remota mundial
+ * según su API pública ese día. Primero las que más tenían.
+ */
+export const EMPRESAS_AGREGADAS: Record<FuenteDeEmpresas, string[]> = {
+  greenhouse: [
+    "canonical", "alpaca", "caylent", "dropbox", "customerio", "platacard", "circleci", "lyft", "scopely", "crunchyroll", "cognite",
+    "ninjaone", "cloudbeds", "doitintl", "mixpanel", "salesloft", "coursera", "justworks", "getnet", "bugcrowd", "prolific", "turing",
+  ],
+  lever: ["metabase", "jumpcloud", "coupa", "fintual", "tala", "xepelin", "zartis", "kinsta"],
+  ashby: ["truelogic", "nubank", "railway", "clickhouse", "resend", "nelo", "toku", "aplazo", "percona", "addi", "elevenlabs", "sardine", "cognition", "lambda"],
+};
+
+/** Tableros para empezar; el usuario puede cambiarlos. */
+export const EMPRESAS_INICIALES: Record<FuenteDeEmpresas, string[]> = {
+  greenhouse: [...EMPRESAS_V1.greenhouse, ...EMPRESAS_AGREGADAS.greenhouse],
+  lever: [...EMPRESAS_V1.lever, ...EMPRESAS_AGREGADAS.lever],
+  ashby: [...EMPRESAS_V1.ashby, ...EMPRESAS_AGREGADAS.ashby],
 };
 
 const CLAVES = ["ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "USAJOBS_API_KEY", "USAJOBS_EMAIL"] as const;

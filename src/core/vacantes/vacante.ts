@@ -137,7 +137,7 @@ export function modalidadDeTexto(texto: string | undefined | null): Modalidad | 
   if (!texto) return undefined;
   const f = prep(texto).folded;
   if (/\b(hibrid[oa]|hybrid)\b/.test(f)) return "hibrido";
-  if (/\b(remot[oa]|remote|anywhere|work from home|teletrabajo|home office)\b/.test(f)) return "remoto";
+  if (/\b(remot[oa]|remote|anywhere|work from home|teletrabajo|home office|home[- ]based)\b/.test(f)) return "remoto";
   if (/\b(presencial|on-?site|in-?office|in office|in-?person|in person)\b/.test(f)) return "presencial";
   return undefined;
 }
