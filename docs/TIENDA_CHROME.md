@@ -46,6 +46,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 - **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech, siempre a petición del usuario y sin enviarlos por él.
 - **Justificación de permisos:**
   - `storage`: guarda solo la dirección de la cuenta de EmpleaTech del usuario y su token de conexión.
+  - `activeTab` y `scripting`: cuando el usuario hace clic en el icono de la extensión, muestra el panel de autollenado en esa pestaña, aunque el formulario esté en otro sitio. No hay acceso sin ese clic.
   - Permiso de host `https://empleatech.site/*`: la extensión pide a la cuenta del usuario su perfil, su CV y su carta para la vacante abierta, y registra la postulación cuando el usuario la envía.
   - Permisos de host `http://localhost/*` y `http://127.0.0.1/*`: para quien usa EmpleaTech instalado en su propia computadora.
   - Permiso opcional `https://*/*`: solo se pide (con aviso de Chrome) si el usuario aloja su EmpleaTech en otra dirección y la escribe en las opciones.

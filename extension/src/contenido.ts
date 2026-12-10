@@ -118,19 +118,48 @@ function iniciar() {
     }
   }
   if (panel || escanear(document).length < MIN_CAMPOS) return;
+  ofrecer();
+}
+
+function ofrecer() {
   panel = new Panel();
   const p = panel;
   p.mostrar(`<p>Llenamos este formulario con tu perfil, tu CV y tu carta para esta vacante. Tú revisas y envías.</p>`);
   p.boton("Llenar con EmpleaTech", () => void llenar(p));
 }
 
-// Los formularios de Ashby (y algunos de Greenhouse) se dibujan después de cargar: esperar a que aparezcan.
-iniciar();
-if (!panel) {
+/** Clic en el icono de la extensión: ofrece llenar aquí, aunque el panel se haya cerrado o el formulario sea corto. */
+function activar() {
+  if (panel?.visible) return;
+  if (escanear(document).length) return ofrecer();
+  // En los marcos sin campos no se dice nada; el aviso sale una sola vez, en la página principal.
+  if (window.top !== window) return;
+  panel = new Panel();
+  panel.mostrar(`<p>No veo campos en esta página. Abre el formulario de postulación y vuelve a hacer clic en el icono.</p>`);
+  panel.boton("Buscar otra vez", () => {
+    panel?.cerrar();
+    activar();
+  });
+}
+
+function arrancar() {
+  iniciar();
+  if (panel) return;
+  // Muchos formularios se dibujan tarde (al pulsar «Apply», minutos después): se sigue esperando, revisando a ratos.
+  let espera: ReturnType<typeof setTimeout> | undefined;
   const obs = new MutationObserver(() => {
-    iniciar();
-    if (panel) obs.disconnect();
+    espera ??= setTimeout(() => {
+      espera = undefined;
+      if (!panel) iniciar();
+      if (panel) obs.disconnect();
+    }, 400);
   });
   obs.observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(() => obs.disconnect(), 20_000);
+}
+
+// El clic en el icono vuelve a inyectar este archivo donde quizá ya corre: arrancar una sola vez.
+const global = globalThis as typeof globalThis & { empleatechActivar?: () => void };
+if (!global.empleatechActivar) {
+  global.empleatechActivar = activar;
+  arrancar();
 }

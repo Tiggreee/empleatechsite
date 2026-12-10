@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EmpleaTech",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Llena tus formularios de postulación y tus propuestas freelance con tu perfil de EmpleaTech. Tú revisas y tú envías.",
   "homepage_url": "https://empleatech.site",
   "icons": {
@@ -12,7 +12,9 @@
   },
   "permissions": [
     "storage",
-    "downloads"
+    "downloads",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "https://empleatech.site/*",
