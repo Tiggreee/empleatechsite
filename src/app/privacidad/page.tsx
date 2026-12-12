@@ -62,7 +62,7 @@ export default function PrivacidadPage() {
             que ella misma guardó en carpetas de días anteriores a ayer. No lee ni toca ningún otro archivo de tu computadora.
           </li>
           <li>
-            Guarda en tu navegador (almacenamiento local de la extensión) la dirección de tu {APP_NAME} y un token de conexión. Nada más. Desinstalarla los borra.
+            Guarda en tu navegador (almacenamiento local de la extensión) la dirección de tu {APP_NAME} y un token de conexión, si activaste el envío automático, cuántos envíos llevas hoy y un registro de los últimos 100 formularios que envió (dirección, fecha y respuestas) para no mandar dos veces la misma postulación. Desinstalarla lo borra.
           </li>
         </ul>
         <p>
@@ -119,8 +119,8 @@ export default function PrivacidadPage() {
         <p>
           {APP_NAME} is a personal job-search assistant. Its Chrome extension fills job application forms (Greenhouse, Lever, Ashby) and freelance proposals
           (Workana, Upwork, Freelancer.com) with your own {APP_NAME} profile, and only when you ask. On any other site it runs only on the tab where you click its
-          icon (the &quot;activeTab&quot; and &quot;scripting&quot; permissions). It never submits anything for you. It talks only to your{" "}
-          {APP_NAME} server, stores only that server address and a connection token in the extension&apos;s local storage, and sends your data to no third party.
+          icon (the &quot;activeTab&quot; and &quot;scripting&quot; permissions). It submits only complete Greenhouse, Lever and Ashby forms: the first 5 with your approval, then on its own only if you turn that on, at most 10 a day. It talks only to your{" "}
+          {APP_NAME} server, keeps in the extension&apos;s local storage that server address, a connection token, the auto-send setting, the daily count and a log of the last 100 forms it sent (address, date and answers), and sends your data to no third party.
           When you click «Guardar CV en Word», it saves that CV to a dated folder inside your Downloads folder and deletes only CVs it saved there more than a
           day ago (the &quot;downloads&quot; permission); it never reads or touches any other file.
           No data is sold, shared, or used for advertising; there are no analytics or third-party cookies. Data categories handled: personally identifiable
