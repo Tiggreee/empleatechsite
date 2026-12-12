@@ -29,6 +29,15 @@ export function esPostulacionFreelance(p: Postulacion): boolean {
   }
 }
 
+const EN_PROCESO = new Set(["postulada", "entrevista", "oferta"]);
+const mismaEmpresa = (nombre: string) => nombre.trim().toLowerCase();
+
+/** La postulación que sigue en proceso con esa empresa: mandar otra mientras tanto juega en tu contra. */
+export function postulacionEnProceso(postulaciones: Postulacion[], empresa: string): Postulacion | undefined {
+  const e = mismaEmpresa(empresa);
+  return e && e !== "empresa" ? postulaciones.find((p) => EN_PROCESO.has(p.estado) && mismaEmpresa(p.empresa) === e) : undefined;
+}
+
 /** Mismo día calendario en la zona horaria de quien usa la app. */
 export function esMismoDia(iso: string, hoy: Date): boolean {
   const d = new Date(iso);
@@ -71,6 +80,7 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
   const tomadas = { empleo: 0, proyecto: 0 };
   const porFuente = new Map<FuenteId, number>();
   const items: VacantePuntuada[] = [];
+  const empresas = new Set<string>();
   const candidatas = vacantes
     .filter((v) => v.prioridad.recomendacion !== "descartar")
     .sort((a, b) => (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
@@ -78,10 +88,14 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
     if (tomadas.empleo >= faltan.empleo && tomadas.proyecto >= faltan.proyecto) break;
     const tipo = v.vacante.tipo === "proyecto" ? "proyecto" : "empleo";
     if (tomadas[tipo] >= faltan[tipo]) continue;
+    // Una sola vacante por empresa, y ninguna donde ya tienes un proceso abierto.
+    const empresa = tipo === "empleo" ? mismaEmpresa(v.vacante.empresa) : "";
+    if (empresa && (empresas.has(empresa) || postulacionEnProceso(postulaciones, empresa))) continue;
     const n = porFuente.get(v.vacante.fuente) ?? 0;
     if (n >= ajustes.topePorFuente) continue;
     porFuente.set(v.vacante.fuente, n + 1);
     tomadas[tipo]++;
+    if (empresa) empresas.add(empresa);
     items.push(v);
   }
   return {

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
-import { datosParaFormulario, guardarAprendidas, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
+import { datosParaFormulario, descartarCerrada, guardarAprendidas, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       const titulo = typeof body.titulo === "string" ? body.titulo : "";
       return responder(await registrarEnvio(urlValida(body.url), titulo), origen);
     }
+    if (body.tipo === "cerrada") return responder(await descartarCerrada(urlValida(body.url)), origen);
     if (body.tipo === "aprendizaje") return responder({ guardadas: await guardarAprendidas(body.items) }, origen);
     if (body.tipo === "propuesta") {
       const titulo = typeof body.titulo === "string" ? body.titulo : "";
