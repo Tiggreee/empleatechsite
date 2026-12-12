@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <PuertaDatos>{children}</PuertaDatos>
           </div>
           <footer className="border-t-2 border-texto px-5 py-6 text-center font-mono text-xs text-tenue">
-            <p>{APP_NAME} no envía postulaciones por ti. Tú decides qué guardar, qué descartar y qué enviar.</p>
+            <p>Tú decides qué guardar, qué descartar y si {APP_NAME} puede enviar por ti.</p>
             <p className="mx-auto mt-2 max-w-3xl">Tus CVs, ofertas guardadas y postulaciones viven en tu propia base de datos, solo para ti. Puedes exportarlos o borrarlos cuando quieras.</p>
             <p className="mt-3">
               <a href="/privacidad" className="uppercase tracking-widest underline underline-offset-4 hover:text-texto">

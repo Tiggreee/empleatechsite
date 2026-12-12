@@ -11,7 +11,7 @@ export default function SelloHumano({ onConfirmar }: { onConfirmar: (items: stri
   return (
     <details className="mt-2 rounded-lg border border-linea bg-superficie/70 p-2 text-xs">
       <summary className="cursor-pointer text-cian">Marcar con sello humano</summary>
-      <p className="mt-2 text-tenue">La app no envía nada por ti. Confirma cada punto y registra la postulación solo cuando la hayas enviado tú.</p>
+      <p className="mt-2 text-tenue">Las que envía la extensión se registran solas. Para las demás, confirma cada punto y regístrala cuando la hayas enviado.</p>
       <fieldset className="mt-2 space-y-1.5">
         <legend className="sr-only">Confirmaciones antes de postular</legend>
         {SELLO_ITEMS.map((item, i) => (
