@@ -227,7 +227,7 @@ export default function MiPerfil() {
     <main className="mx-auto max-w-4xl px-5 py-10">
       <Encabezado
         titulo="Mi perfil"
-        descripcion="Lo que entendimos de tu CV y las respuestas que casi todos los formularios piden. Con esto llenamos las postulaciones por ti; tú solo revisas y envías."
+        descripcion="Lo que entendimos de tu CV y las respuestas que casi todos los formularios piden. Con esto llenamos las postulaciones por ti."
         acciones={faltanRespuestas ? <Insignia tono="aviso">{`${faltanRespuestas} respuestas pendientes`}</Insignia> : <Insignia tono="ok">Respuestas listas</Insignia>}
       />
 

@@ -45,5 +45,5 @@ Repite hasta ver **5/5** en Hoy.
 
 ## Notas
 
-- La extensión **nunca envía sola**: tú siempre presionas Enviar.
+- Las primeras 5 veces apruebas cada envío. Después puedes activar el envío automático (máximo 10 al día, con 8 segundos para cancelar).
 - Braintrust (`app.usebraintrust.com`) se llena solo desde la versión 1.0.2 de la extensión.

@@ -47,7 +47,7 @@ export default function PrivacidadPage() {
             En formularios de postulación de Greenhouse, Lever y Ashby lee las preguntas del formulario y las llena con tu perfil; adjunta tu CV y tu carta para esa
             vacante. En Workana, Upwork y Freelancer.com lee el texto del proyecto abierto y pone tu propuesta en su cuadro.
           </li>
-          <li>Nunca envía nada: el botón «Enviar» siempre lo presionas tú. No marca casillas de términos ni resuelve captchas.</li>
+          <li>Solo envía formularios completos de Greenhouse, Lever y Ashby: las primeras 5 veces con tu aprobación y después sola únicamente si lo activas, con un máximo de 10 al día. No marca casillas de términos ni resuelve captchas. Guarda en tu navegador qué respondió en cada envío.</li>
           <li>
             Para saber que enviaste el formulario, detecta el clic en su botón de envío y la página de confirmación. No registra otros clics, ni lo que escribes en
             otras páginas.
@@ -103,7 +103,7 @@ export default function PrivacidadPage() {
       <Seccion titulo="Con quién se comparten">
         <p>
           Con nadie. Los únicos servicios que los alojan son la base de datos (Neon) y el hospedaje (Vercel), que los guardan y los sirven para {APP_NAME} y no
-          los usan para nada más. Los datos de una postulación llegan a una empresa solo cuando tú envías su formulario.
+          los usan para nada más. Los datos de una postulación llegan a una empresa solo cuando se envía su formulario, por ti o por el envío que tú aprobaste o activaste.
         </p>
       </Seccion>
 

@@ -13,7 +13,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 ## Ficha de la tienda
 
 - **Nombre:** EmpleaTech (sale del manifest).
-- **Resumen (máx. 132):** Llena tus formularios de postulación y tus propuestas freelance con tu perfil de EmpleaTech. Tú revisas y tú envías.
+- **Resumen (máx. 132):** Llena tus formularios de postulación y tus propuestas freelance con tu perfil de EmpleaTech. Envía los completos, con tope diario.
 - **Categoría:** Productividad → Herramientas.
 - **Idioma:** Español (Latinoamérica).
 - **Descripción** (sin enumerar plataformas: la primera versión se rechazó por «spam de palabras clave», Yellow Argon,
@@ -28,7 +28,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
   > • Cuando envías, registra la postulación en tu seguimiento y aprende tus respuestas nuevas para la próxima vez.
   >
   > Qué no hace:
-  > • Nunca envía nada: el botón «Enviar» siempre lo presionas tú.
+  > • Envía solo formularios completos, primero con tu aprobación; máximo 10 al día.
   > • No marca casillas de términos ni resuelve captchas.
   > • No lee otras páginas ni manda tus datos a nadie más que a tu EmpleaTech.
   >
@@ -72,4 +72,4 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 
 > La extensión es la compañera de una aplicación web personal (https://empleatech.site) y necesita una cuenta conectada
 > para llenar datos. Sin cuenta, en un formulario de Greenhouse, Lever, Ashby o Braintrust aparece su panel («Llenar con EmpleaTech»)
-> y al pulsarlo explica que falta conectarla. No envía formularios ni recolecta datos fuera de los sitios listados.
+> y al pulsarlo explica que falta conectarla. Solo envía formularios completos en Greenhouse, Lever y Ashby, con aprobación o activación del usuario. No recolecta datos fuera de los sitios listados.

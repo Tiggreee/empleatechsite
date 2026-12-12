@@ -6,7 +6,7 @@ const PASOS = [
   { t: "Busca por ti", d: "Cada día trae vacantes y proyectos de las plataformas que elijas, sin duplicados." },
   { t: "Ordena contra tu CV", d: "Cada vacante dice qué requisitos cubres, qué te falta y si huele a fraude." },
   { t: "Te prepara el envío", d: "CV y carta a la medida de esa vacante, sin inventar nada que no esté en tu CV." },
-  { t: "Tú envías", d: "La extensión llena el formulario; el botón «Enviar» siempre lo presionas tú." },
+  { t: "Envía", d: "La extensión llena el formulario y, si está completo, lo envía: primero con tu aprobación, después sola si tú lo activas." },
 ];
 
 export default function Inicio() {
@@ -18,7 +18,7 @@ export default function Inicio() {
           Menos búsqueda. <span className="text-cian">Más resultados.</span>
         </h1>
         <p className="mt-6 max-w-2xl text-lg text-tenue sm:text-xl">
-          Cada mañana tienes las vacantes que mejor encajan con tu CV, cada una con su CV y su carta listos. Tú revisas y envías.
+          Cada mañana tienes las vacantes que mejor encajan con tu CV, cada una con su CV y su carta listos, y la extensión postula las que estén completas.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link href="/hoy" className="boton">
