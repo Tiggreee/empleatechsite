@@ -3,6 +3,7 @@ import { perfilATexto, prepararDocumentos, type IdiomaDoc } from "@/core/documen
 import { cvATexto } from "@/core/documentos/formato";
 import { detectarIdioma, prep } from "@/core/analisis/texto";
 import type { DatosAutollenado } from "@/core/autollenado/campos";
+import { postulacionEnProceso } from "@/core/vacantes/cola";
 import { puestoYEmpresa } from "@/core/autollenado/envio";
 import { estudioMasAlto } from "@/core/autollenado/estudios";
 import { claveDePostulacion, clavesDeVacante } from "@/core/autollenado/url";
@@ -26,6 +27,8 @@ export interface RespuestaAutollenado {
   datos: DatosAutollenado;
   vacante?: { id: string; titulo: string; empresa: string };
   archivos: { cv?: ArchivoBase64; carta?: ArchivoBase64 };
+  /** Puesto al que ya te postulaste en esta empresa y sigue en proceso. */
+  enProceso?: string;
 }
 
 const MAX_APRENDIDAS = 500;
@@ -90,7 +93,7 @@ function datosDelPerfil(p: PerfilJson, extra: Pick<DatosAutollenado, "respuestas
 
 /** Todo lo que la extensión necesita para llenar el formulario que está abierto. */
 export async function datosParaFormulario(url: string, ahora = new Date()): Promise<RespuestaAutollenado> {
-  const { perfil } = await loadState();
+  const { perfil, postulaciones } = await loadState();
   const cv = cvActivo(perfil);
   if (!cv) throw new ErrorVacantes(409, "Primero sube tu CV en EmpleaTech.");
   const base = estructuradoDe(cv);
@@ -107,11 +110,13 @@ export async function datosParaFormulario(url: string, ahora = new Date()): Prom
   }
 
   const nombre = base.basics.name;
+  const abierta = vacante && postulacionEnProceso(postulaciones, vacante.empresa);
   const [pdfCv, pdfCarta] = await Promise.all([cvAPdf(doc, idioma), carta ? cartaAPdf(carta, nombre) : Promise.resolve(undefined)]);
   return {
     // El formulario sí toma de tu CV lo que no contestaste (años, inglés, país); la carta de arriba, solo lo declarado.
     datos: datosDelPerfil(base, { respuestas: respuestasConElCv(perfil.respuestas, base, ahora), carta, cvTexto: cvATexto(doc, idioma), aprendidas }, ahora),
     ...(vacante ? { vacante: { id: vacante.id, titulo: vacante.titulo, empresa: vacante.empresa } } : {}),
+    ...(abierta ? { enProceso: abierta.puesto } : {}),
     archivos: {
       cv: { nombre: nombreArchivo("CV", nombre), tipo: "application/pdf", base64: Buffer.from(pdfCv).toString("base64") },
       ...(pdfCarta ? { carta: { nombre: nombreArchivo("Carta", nombre, vacante?.empresa ?? ""), tipo: "application/pdf" as const, base64: Buffer.from(pdfCarta).toString("base64") } } : {}),
@@ -147,6 +152,13 @@ export async function registrarEnvio(url: string, tituloPagina: string, ahora = 
   await aplicarCambios({ postulaciones: { guardar: nueva, borrar: [] } });
   if (vacante) await getPool().query(`update vacantes set estado = 'guardada', actualizada_en = now() where profile_id = $1 and id = $2`, [APP_PROFILE_ID, vacante.id]);
   return { registrada: true, empresa, puesto };
+}
+
+/** La vacante ya no existe: sale de tu lista. */
+export async function descartarCerrada(url: string): Promise<{ descartada: boolean }> {
+  const vacante = await vacantePorUrl(url);
+  if (vacante) await getPool().query(`update vacantes set estado = 'descartada', actualizada_en = now() where profile_id = $1 and id = $2`, [APP_PROFILE_ID, vacante.id]);
+  return { descartada: Boolean(vacante) };
 }
 
 export interface PropuestaParaProyecto {

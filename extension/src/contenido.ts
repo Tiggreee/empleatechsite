@@ -17,6 +17,7 @@ interface Respuesta {
   datos: DatosAutollenado;
   vacante?: { titulo: string; empresa: string };
   archivos: { cv?: Archivo; carta?: Archivo };
+  enProceso?: string;
 }
 
 const PENDIENTE = "empleatech-envio";
@@ -72,6 +73,11 @@ function avisarRepetida(p: Panel, envio: Envio) {
 async function ofrecerEnvio(p: Panel) {
   const repetida = (await leerBitacora()).findLast((e) => misma(e.url, location.href));
   if (repetida) return avisarRepetida(p, repetida);
+  if (enProceso) {
+    p.agregar(`<p class="error">Ya tienes en proceso «${esc(enProceso)}» en esta empresa. Mandar otra puede perjudicarte.</p>`);
+    p.boton("Siguiente vacante", () => void mensaje({ tipo: "cola-enviada" }).catch(() => undefined));
+    return p.boton("Enviar de todos modos", () => void enviar(p, true), false);
+  }
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
   // Se agrega debajo: arriba sigue la lista de lo que falta.
@@ -109,6 +115,8 @@ function aArchivo(a: Archivo | undefined): File | undefined {
 
 let panel: Panel | null = null;
 let vigilando = false;
+/** Puesto ya postulado en esta empresa, aún en proceso. */
+let enProceso: string | undefined;
 let ultimoEnvio = 0;
 /** ¿Esta pestaña la abrió «Postular mi lista»? Entonces se llena sin esperar tu clic. */
 let enCola: Promise<boolean> | undefined;
@@ -131,6 +139,7 @@ async function llenar(p: Panel) {
   p.mostrar(`<p>Preparando tus datos…</p>`);
   try {
     const r = await mensaje<Respuesta>({ tipo: "datos", url: location.href });
+    enProceso = r.enProceso;
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
     const sugeridos = await elegirSugerencias(document, r.datos);
     revisar(p, res.filter((x) => x.estado === "llenado").length + sugeridos);
@@ -247,8 +256,23 @@ function activar() {
   });
 }
 
+/** En la lista automática, una página sin formulario (vacante cerrada) no debe dejarte sin salida. */
+async function vigilarSinFormulario() {
+  const url = location.href;
+  if (!(await mensaje<boolean>({ tipo: "en-cola" }).catch(() => false))) return;
+  setTimeout(() => {
+    if (panel) return;
+    panel = new Panel();
+    panel.mostrar(`<p class="error">No encuentro el formulario. La vacante pudo haber cerrado.</p>`);
+    const seguir = () => void mensaje({ tipo: "cola-enviada" }).catch(() => undefined);
+    panel.boton("Quitarla de mi lista y seguir", () => void mensaje({ tipo: "evento", cuerpo: { tipo: "cerrada", url } }).catch(() => undefined).then(seguir));
+    panel.boton("Solo seguir", seguir, false);
+  }, 10_000);
+}
+
 function arrancar() {
   iniciar();
+  if (window.top === window) void vigilarSinFormulario();
   if (panel) return;
   // Muchos formularios se dibujan tarde (al pulsar «Apply», minutos después): se sigue esperando, revisando a ratos.
   let espera: ReturnType<typeof setTimeout> | undefined;
