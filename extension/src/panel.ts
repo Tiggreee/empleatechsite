@@ -71,6 +71,10 @@ export class Panel {
     this.cuerpo.innerHTML = html;
   }
 
+  agregar(html: string) {
+    this.cuerpo.insertAdjacentHTML("beforeend", html);
+  }
+
   anteponer(html: string) {
     this.cuerpo.insertAdjacentHTML("afterbegin", html);
   }

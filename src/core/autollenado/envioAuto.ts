@@ -64,7 +64,7 @@ export function urlDelFormulario(url: string): string | null {
   if (u.protocol !== "https:" || !ATS.test(u.hostname)) return null;
   const ruta = u.pathname.replace(/\/+$/, "");
   // En Lever y Ashby la vacante y su formulario son páginas distintas.
-  if (u.hostname.endsWith("lever.co") && !ruta.endsWith("/apply")) u.pathname = `${ruta}/apply`;
-  if (u.hostname.endsWith("ashbyhq.com") && !ruta.endsWith("/application")) u.pathname = `${ruta}/application`;
+  if (/(^|\.)lever\.co$/i.test(u.hostname) && !ruta.endsWith("/apply")) u.pathname = `${ruta}/apply`;
+  if (/(^|\.)ashbyhq\.com$/i.test(u.hostname) && !ruta.endsWith("/application")) u.pathname = `${ruta}/application`;
   return u.toString();
 }
