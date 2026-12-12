@@ -124,11 +124,20 @@ async function avisarEnvio(url: string, titulo: string) {
   try {
     const r = await mensaje<{ registrada: boolean; empresa: string; puesto: string }>({ tipo: "evento", cuerpo: { tipo: "enviada", url, titulo } });
     panel ??= new Panel();
-    void mensaje({ tipo: "cola-enviada" }).catch(() => undefined);
     panel.mostrar(`<p class="ok">${r.registrada ? `Registrada en tu tracker: ${esc(r.puesto)} en ${esc(r.empresa)}.` : "Esta postulación ya estaba registrada."}</p>`);
+    await ofrecerSiguiente(panel);
   } catch {
     // Si la app no responde, se registra a mano con «Ya la envié» en Hoy.
   }
+}
+
+/** Con el automático encendido la lista avanza sola; si no, tú decides cuándo, para alcanzar a ver la confirmación. */
+async function ofrecerSiguiente(p: Panel) {
+  const quedan = await mensaje<number>({ tipo: "quedan" }).catch(() => 0);
+  if (!quedan) return p.boton("Volver a mi lista", () => void mensaje({ tipo: "ir-a-mi-lista" }).catch(() => undefined));
+  const avanzar = () => void mensaje({ tipo: "cola-enviada" }).catch(() => undefined);
+  if ((await leerEstado()).auto) return avanzar();
+  p.boton(`Siguiente vacante (${quedan})`, avanzar);
 }
 
 /** Cuando presionas «Enviar»: aprende tus respuestas y espera la confirmación del ATS para registrar la postulación. */
