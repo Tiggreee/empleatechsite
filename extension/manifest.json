@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "EmpleaTech",
   "version": "1.1.0",
-  "description": "Llena tus formularios de postulación y tus propuestas freelance con tu perfil de EmpleaTech. Envía los que estén completos, con tope diario.",
+  "description": "Llena tus formularios de postulación y propuestas freelance con tu perfil de EmpleaTech. Envía los completos, con tope diario.",
   "homepage_url": "https://empleatech.site",
   "icons": {
     "16": "iconos/icono-16.png",
