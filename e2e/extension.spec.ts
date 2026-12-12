@@ -51,7 +51,7 @@ test.describe("Extensión de Chrome", () => {
     await contexto?.close();
   });
 
-  test("llena el formulario, marca lo que falta y registra la postulación cuando tú envías", async ({ page, baseURL, request }) => {
+  test("llena el formulario, marca lo que falta y registra la postulación al aprobar el envío", async ({ page, baseURL, request }) => {
     // 1) En la app: CV, respuestas y búsqueda (fuentes simuladas; incluye esta vacante de Wizeline).
     await page.goto("/cv");
     await page.getByRole("button", { name: /Subir mi CV|Agregar CV/ }).first().click();
@@ -92,11 +92,12 @@ test.describe("Extensión de Chrome", () => {
     await expect(ats.getByText("Te falta 1 obligatorio (marcados en rojo):")).toBeVisible();
     await expect(ats.locator("#q3")).toHaveAttribute("data-empleatech-falta", "1");
 
-    // 3) Lo que falta lo contestas tú; el panel lo confirma. Y el clic en «Enviar» también es tuyo.
+    // 3) Lo que falta lo contestas tú; el panel lo confirma y ofrece enviar. La primera vez, con tu aprobación.
     await ats.locator("#q3").selectOption("No");
     await ats.getByRole("button", { name: "Volver a revisar" }).click();
-    await expect(ats.getByText("Todo lo obligatorio está listo. Revisa y presiona «Enviar» tú.")).toBeVisible();
-    await ats.getByRole("button", { name: "Submit application" }).click();
+    await expect(ats.getByText("Todo lo obligatorio está listo.")).toBeVisible();
+    await expect(ats.getByText("Listo para enviar. Revísalo (1 de 5 supervisadas). Van 0 de 10 hoy.")).toBeVisible();
+    await ats.getByRole("button", { name: "Aprobar y enviar" }).click();
     await expect(ats.getByText(/Registrada en tu tracker: Senior Backend Developer \(Node\.js\) en Wizeline\./)).toBeVisible({ timeout: 15_000 });
 
     // 4) En la app: quedó como postulada y la respuesta nueva se aprendió para la próxima.

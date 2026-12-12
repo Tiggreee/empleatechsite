@@ -51,26 +51,27 @@ async function enviar(p: Panel, supervisada: boolean) {
 async function ofrecerEnvio(p: Panel) {
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
-  if (!d.puede) return p.mostrar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
+  // Se agrega debajo: arriba sigue la lista de lo que falta.
+  if (!d.puede) return p.agregar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
   const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
   if (estado.supervisadas < SUPERVISADAS) {
-    p.mostrar(`<p class="ok">Listo para enviar. Revísalo (${estado.supervisadas + 1} de ${SUPERVISADAS} supervisadas). ${hoy}</p>`);
+    p.agregar(`<p class="ok">Listo para enviar. Revísalo (${estado.supervisadas + 1} de ${SUPERVISADAS} supervisadas). ${hoy}</p>`);
     return p.boton("Aprobar y enviar", () => void enviar(p, true));
   }
   if (!estado.auto) {
-    p.mostrar(`<p class="ok">Listo para enviar. ${hoy}</p>`);
+    p.agregar(`<p class="ok">Listo para enviar. ${hoy}</p>`);
     p.boton("Enviar", () => void enviar(p, false));
-    return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => ofrecerEnvio(p)), false);
+    return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => revisar(p, 0)), false);
   }
-  p.mostrar(`<p class="ok">Se envía solo en ${ESPERA_MS / 1000} segundos. ${hoy}</p>`);
-  const reloj = setTimeout(() => void enviar(p, false), ESPERA_MS);
+  p.agregar(`<p class="ok">Se envía solo en ${ESPERA_MS / 1000} segundos. ${hoy}</p>`);
+  cuentaRegresiva = setTimeout(() => void enviar(p, false), ESPERA_MS);
   p.boton("Cancelar", () => {
-    clearTimeout(reloj);
+    clearTimeout(cuentaRegresiva);
     p.mostrar(`<p>Cancelado. Este lo envías tú.</p>`);
   });
   p.boton("Apagar el automático", () => {
-    clearTimeout(reloj);
-    void guardarEstado({ ...estado, auto: false }).then(() => ofrecerEnvio(p));
+    clearTimeout(cuentaRegresiva);
+    void guardarEstado({ ...estado, auto: false }).then(() => revisar(p, 0));
   }, false);
 }
 
@@ -88,8 +89,11 @@ let vigilando = false;
 let ultimoEnvio = 0;
 /** ¿Esta pestaña la abrió «Postular mi lista»? Entonces se llena sin esperar tu clic. */
 let enCola: Promise<boolean> | undefined;
+/** Cuenta regresiva del envío automático en curso. */
+let cuentaRegresiva: ReturnType<typeof setTimeout> | undefined;
 
 function revisar(p: Panel, llenados: number) {
+  clearTimeout(cuentaRegresiva);
   const faltan = verificar(document);
   const resumen = faltan.length
     ? `Te falta${faltan.length === 1 ? "" : "n"} ${faltan.length} obligatorio${faltan.length === 1 ? "" : "s"} (marcados en rojo):`
@@ -97,6 +101,7 @@ function revisar(p: Panel, llenados: number) {
   p.mostrar(`<p class="${faltan.length ? "" : "ok"}">${llenados ? `Llené ${llenados} campo${llenados === 1 ? "" : "s"}. ` : ""}${resumen}</p>`);
   p.faltantes(faltan);
   p.boton("Volver a revisar", () => revisar(p, 0), false);
+  void ofrecerEnvio(p);
 }
 
 async function llenar(p: Panel) {
@@ -107,7 +112,6 @@ async function llenar(p: Panel) {
     revisar(p, res.filter((x) => x.estado === "llenado").length);
     if (r.vacante) p.anteponer(`<p>Para <strong>${esc(r.vacante.titulo)}</strong> en ${esc(r.vacante.empresa)}.</p>`);
     vigilarEnvio(p);
-    await ofrecerEnvio(p);
   } catch (e) {
     p.mostrar(`<p class="error">${esc(e instanceof Error ? e.message : "No se pudo llenar.")}</p>`);
     p.boton("Intentar de nuevo", () => void llenar(p));
