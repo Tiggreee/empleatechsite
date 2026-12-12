@@ -89,6 +89,7 @@ test.describe("Extensión de Chrome", () => {
     await expect(ats.locator("#q2")).toHaveValue("No");
     expect(await ats.locator("#resume").evaluate((i: HTMLInputElement) => i.files?.[0]?.name)).toBe("CV - Ana Torres.pdf");
     await expect(ats.getByText("Para Senior Backend Developer (Node.js) en Wizeline.")).toBeVisible();
+    await expect(ats.getByRole("button", { name: "Volver a mi lista" })).toBeVisible();
     await expect(ats.getByText("Te falta 1 obligatorio (marcados en rojo):")).toBeVisible();
     await expect(ats.locator("#q3")).toHaveAttribute("data-empleatech-falta", "1");
 
