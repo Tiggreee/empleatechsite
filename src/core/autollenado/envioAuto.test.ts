@@ -1,0 +1,58 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it } from "vitest";
+import { decidirEnvio, estadoDeHoy, TOPE_DIARIO, urlDelFormulario } from "./envioAuto";
+
+const HOST = "job-boards.greenhouse.io";
+const estado = estadoDeHoy(undefined);
+
+function formulario(extra = "") {
+  document.body.innerHTML = `<form>
+    <label for="cv">Resume</label><input id="cv" type="file" />
+    <label for="n">First name</label><input id="n" value="Ana" required />
+    ${extra}<button type="submit">Submit application</button></form>`;
+  const dt = new DataTransfer();
+  dt.items.add(new File(["x"], "cv.pdf"));
+  (document.getElementById("cv") as HTMLInputElement).files = dt.files;
+}
+
+describe("envío automático", () => {
+  beforeEach(() => formulario());
+
+  it("envía un formulario completo", () => {
+    expect(decidirEnvio(document, HOST, estado).puede).toBe(true);
+  });
+
+  it("no envía si falta un obligatorio", () => {
+    formulario(`<label for="q">Why us?</label><textarea id="q" required></textarea>`);
+    expect(decidirEnvio(document, HOST, estado).puede).toBe(false);
+  });
+
+  it("no envía con captcha a la vista", () => {
+    formulario(`<div class="h-captcha"></div>`);
+    expect(decidirEnvio(document, HOST, estado).puede).toBe(false);
+  });
+
+  it("no envía sin CV adjunto", () => {
+    (document.getElementById("cv") as HTMLInputElement).value = "";
+    document.getElementById("cv")!.remove();
+    expect(decidirEnvio(document, HOST, estado).puede).toBe(false);
+  });
+
+  it("respeta el tope diario y los sitios permitidos", () => {
+    expect(decidirEnvio(document, HOST, { ...estado, enviadasHoy: TOPE_DIARIO }).puede).toBe(false);
+    expect(decidirEnvio(document, "www.linkedin.com", estado).puede).toBe(false);
+  });
+
+  it("abre directo el formulario y descarta lo que no es de un ATS", () => {
+    expect(urlDelFormulario("https://jobs.lever.co/acme/123")).toBe("https://jobs.lever.co/acme/123/apply");
+    expect(urlDelFormulario("https://jobs.ashbyhq.com/acme/123/application")).toBe("https://jobs.ashbyhq.com/acme/123/application");
+    expect(urlDelFormulario("https://job-boards.greenhouse.io/acme/jobs/1")).toBe("https://job-boards.greenhouse.io/acme/jobs/1");
+    expect(urlDelFormulario("https://www.linkedin.com/jobs/view/1")).toBeNull();
+  });
+
+  it("el contador diario se reinicia al cambiar de día", () => {
+    const ayer = estadoDeHoy({ auto: true, supervisadas: 5, enviadasHoy: 9 }, new Date(2026, 0, 1));
+    const hoy = estadoDeHoy(ayer, new Date(2026, 0, 2));
+    expect(hoy).toMatchObject({ auto: true, supervisadas: 5, enviadasHoy: 0 });
+  });
+});

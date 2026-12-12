@@ -260,7 +260,7 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
 
 /**
  * Llena lo que sabe y deja lo demás marcado. Nunca toca un campo que ya tiene valor, nunca marca casillas de términos
- * y nunca envía: el botón «Enviar» es siempre tuyo.
+ * y aquí no envía nada: eso se decide en envioAuto.ts.
  */
 export function llenarFormulario(raiz: ParentNode, d: DatosAutollenado, archivos: Archivos, hoy = new Date()): ResultadoCampo[] {
   const controles = escanear(raiz);
