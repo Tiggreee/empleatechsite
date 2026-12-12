@@ -43,10 +43,11 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 
 ## Prácticas de privacidad
 
-- **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech, y enviar los formularios completos cuando el usuario lo aprueba o activa el envío automático, con un máximo de 10 al día.
+- **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech. Actúa a petición del usuario y solo envía formularios completos cuando el usuario lo aprueba o activa el envío automático, con un máximo de 10 al día.
 - **Justificación de permisos:**
-  - `storage`: guarda solo la dirección de la cuenta de EmpleaTech del usuario y su token de conexión.
-  - `activeTab` y `scripting`: cuando el usuario hace clic en el icono de la extensión, muestra el panel de autollenado en esa pestaña, aunque el formulario esté en otro sitio. No hay acceso sin ese clic.
+  - `storage`: guarda en el navegador la dirección de la cuenta de EmpleaTech del usuario y su token de conexión, si activó el envío automático, el contador de envíos del día y un registro de los últimos 100 formularios enviados (dirección, fecha y respuestas) para no mandar dos veces la misma postulación y poder revisar qué se envió.
+  - `activeTab` y `scripting`: cuando el usuario hace clic en el icono de la extensión, muestra el panel de autollenado en esa pestaña, aunque el formulario esté en otro sitio. No hay acceso sin ese clic; solo se ejecuta código incluido en el paquete.
+  - `downloads`: guarda en Descargas, en una carpeta por día, el CV que EmpleaTech prepara para la vacante. Solo borra los CV de días anteriores que la propia extensión descargó.
   - Permiso de host `https://empleatech.site/*`: la extensión pide a la cuenta del usuario su perfil, su CV y su carta para la vacante abierta, y registra la postulación cuando el usuario la envía.
   - Permisos de host `http://localhost/*` y `http://127.0.0.1/*`: para quien usa EmpleaTech instalado en su propia computadora.
   - Permiso opcional `https://*/*`: solo se pide (con aviso de Chrome) si el usuario aloja su EmpleaTech en otra dirección y la escribe en las opciones.
