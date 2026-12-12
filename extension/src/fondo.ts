@@ -25,6 +25,8 @@ type Mensaje =
   | { tipo: "postular-lista"; urls?: unknown }
   | { tipo: "en-cola" }
   | { tipo: "cola-enviada" }
+  | { tipo: "quedan" }
+  | { tipo: "ir-a-mi-lista" }
   | { tipo: "guardar-cv"; nombre?: unknown; base64?: unknown };
 
 /** Páginas desde las que se acepta la conexión de un clic: tu EmpleaTech en internet o en tu computadora. */
@@ -152,6 +154,17 @@ chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
   }
   if (msg.tipo === "cola-enviada") {
     void avanzarSi(remitente.tab?.id).then(() => responder({ ok: true }));
+    return true;
+  }
+  if (msg.tipo === "quedan") {
+    void leerCola().then((c) => responder({ ok: true, datos: c.pestana !== undefined && c.pestana === remitente.tab?.id ? c.urls.length : 0 }));
+    return true;
+  }
+  if (msg.tipo === "ir-a-mi-lista") {
+    // En la misma pestaña: la postulación de esa ya terminó.
+    void baseDeLaApp()
+      .then((base) => (remitente.tab?.id === undefined ? undefined : chrome.tabs.update(remitente.tab.id, { url: `${base}/hoy` })))
+      .then(() => responder({ ok: true }));
     return true;
   }
   const tarea = msg.tipo === "datos" ? pedir(`/api/autollenado?url=${encodeURIComponent(msg.url)}`) : pedir("/api/autollenado", { method: "POST", body: JSON.stringify(msg.cuerpo) });
