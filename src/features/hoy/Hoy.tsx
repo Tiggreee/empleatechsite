@@ -11,6 +11,7 @@ import { MODALIDAD, TONO_RECOMENDACION, avisoExtension, cambiarEstadoVacante, ha
 import { useDatosApp } from "@/storage/hooks";
 import { Aviso, Bloques, Boton, Encabezado, EnlaceBoton, Insignia, Puntaje, Vacio, type Tono } from "@/ui/ui";
 import Mazo from "./Mazo";
+import PostularLista from "./PostularLista";
 
 const CONFIRMACION = `Confirma que ya la enviaste tú:\n\n${SELLO_ITEMS.map((s) => `• ${s}`).join("\n")}`;
 
@@ -88,7 +89,7 @@ export default function Hoy() {
       <main className="mx-auto max-w-6xl px-5 py-10">
         <Encabezado titulo="Tus vacantes de hoy" />
         <Vacio titulo="Primero sube tu CV" accion={<EnlaceBoton href="/cv">Subir mi CV</EnlaceBoton>}>
-          Con tu CV buscamos, ordenamos y preparamos todo. Tú solo revisas y envías.
+          Con tu CV buscamos, ordenamos y preparamos todo para postular.
         </Vacio>
       </main>
     );
@@ -114,8 +115,9 @@ export default function Hoy() {
           <h1 className="mt-3 text-5xl font-black leading-[0.9] tracking-[-0.05em] sm:text-7xl lg:text-8xl">
             {cola && pendientes > 0 ? `Hoy: ${pendientes} por enviar.` : "Tus vacantes de hoy"}
           </h1>
-          <p className="mt-4 max-w-xl text-lg text-tenue">Cada una ya trae su CV y su carta. Tú revisas, abres el formulario y envías.</p>
+          <p className="mt-4 max-w-xl text-lg text-tenue">Cada una ya trae su CV y su carta. Las que estén completas se pueden enviar desde la extensión.</p>
           <div className="mt-6 flex flex-wrap gap-2">
+            {cola && <PostularLista urls={cola.items.map((i) => i.vacante.urlPostular ?? i.vacante.url)} />}
             <Boton variante="secundario" onClick={() => void buscar()} disabled={ocupado === "buscar"}>
               {ocupado === "buscar" ? "Buscando…" : "Buscar más"}
             </Boton>
