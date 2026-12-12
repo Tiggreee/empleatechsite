@@ -321,7 +321,7 @@ export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta:
 }
 
 const EXITO_URL = /(\/thanks|\/thank-you|confirmation|\/submitted|application_confirmation|\/success)/i;
-const EXITO_TEXTO = /(thank you for (applying|your application)|thanks for applying|application (has been |was )?(received|submitted)|we.?ve received your application|gracias por (tu )?(postulaci|aplicar|tu solicitud)|hemos recibido tu (postulaci|solicitud|aplicaci))/i;
+const EXITO_TEXTO = /(thank you for (applying|your application)|thanks for (applying|your application)|application (has been |was )?(successfully )?(received|submitted)|was successfully submitted|we.?ve received your application|gracias por (tu )?(postulaci|aplicar|tu solicitud)|hemos recibido tu (postulaci|solicitud|aplicaci))/i;
 
 /** ¿La página dice que la postulación se envió? (cambia de URL o muestra un mensaje de confirmación). */
 export function parecePostulacionEnviada(url: string, textoPagina: string): boolean {
