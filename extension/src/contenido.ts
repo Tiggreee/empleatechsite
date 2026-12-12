@@ -5,6 +5,7 @@
 import type { DatosAutollenado } from "@/core/autollenado/campos";
 import { capturarRespuestas, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
 import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { claveDePostulacion } from "@/core/autollenado/url";
 import { Panel, esc, mensaje } from "./panel";
 
 interface Archivo {
@@ -31,9 +32,17 @@ async function leerEstado(): Promise<EstadoEnvio> {
 
 const guardarEstado = (e: EstadoEnvio) => chrome.storage.local.set({ [CLAVE_ENVIO]: e });
 
+interface Envio {
+  url: string;
+  fecha: string;
+}
+
+const leerBitacora = async () => ((await chrome.storage.local.get(CLAVE_BITACORA))[CLAVE_BITACORA] ?? []) as Envio[];
+const misma = (a: string, b: string) => (claveDePostulacion(a) ?? a) === (claveDePostulacion(b) ?? b);
+
 /** Qué se mandó, a dónde y cuándo: las últimas 100, para revisarlas después. */
 async function anotar(url: string) {
-  const previo = ((await chrome.storage.local.get(CLAVE_BITACORA))[CLAVE_BITACORA] ?? []) as unknown[];
+  const previo = await leerBitacora();
   const registro = { url, fecha: new Date().toISOString(), respuestas: capturarRespuestas(document) };
   await chrome.storage.local.set({ [CLAVE_BITACORA]: [...previo, registro].slice(-100) });
 }
@@ -48,7 +57,21 @@ async function enviar(p: Panel, supervisada: boolean) {
   d.boton.click();
 }
 
+/** Si ya le diste enviar a esta vacante, no se ofrece mandarla otra vez sin que tú lo pidas. */
+function avisarRepetida(p: Panel, envio: Envio) {
+  const cuando = new Date(envio.fecha).toLocaleDateString("es-MX", { day: "numeric", month: "long" });
+  p.agregar(`<p class="error">A esta ya le diste enviar el ${esc(cuando)}. Si el sitio la aceptó, regístrala y no la mandes otra vez.</p>`);
+  p.boton("Sí se envió: registrarla", () => void avisarEnvio(location.href, document.title));
+  p.boton(
+    "No se envió: permitir reenviar",
+    () => void leerBitacora().then((b) => chrome.storage.local.set({ [CLAVE_BITACORA]: b.filter((e) => !misma(e.url, location.href)) })).then(() => revisar(p, 0)),
+    false,
+  );
+}
+
 async function ofrecerEnvio(p: Panel) {
+  const repetida = (await leerBitacora()).findLast((e) => misma(e.url, location.href));
+  if (repetida) return avisarRepetida(p, repetida);
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
   // Se agrega debajo: arriba sigue la lista de lo que falta.
@@ -110,6 +133,9 @@ async function llenar(p: Panel) {
     const r = await mensaje<Respuesta>({ tipo: "datos", url: location.href });
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
     revisar(p, res.filter((x) => x.estado === "llenado").length);
+    const cv = res.find((x) => x.campo === "cv");
+    if (cv?.estado === "llenado") p.anteponer(`<p>Adjunté ${r.vacante ? "tu CV a medida" : "tu CV"}: ${esc(r.archivos.cv?.nombre ?? "")}. No subas otro.</p>`);
+    else if (cv?.estado === "ya-tenia") p.anteponer(`<p class="error">El CV ya tenía un archivo y no lo cambié. Revisa que sea el que quieres.</p>`);
     if (r.vacante) p.anteponer(`<p>Para <strong>${esc(r.vacante.titulo)}</strong> en ${esc(r.vacante.empresa)}.</p>`);
     vigilarEnvio(p);
   } catch (e) {
