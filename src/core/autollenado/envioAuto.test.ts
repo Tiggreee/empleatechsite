@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
+import { parecePostulacionEnviada } from "./dom";
 import { decidirEnvio, estadoDeHoy, TOPE_DIARIO, urlDelFormulario } from "./envioAuto";
 
 const HOST = "job-boards.greenhouse.io";
@@ -54,5 +55,12 @@ describe("envío automático", () => {
     const ayer = estadoDeHoy({ auto: true, supervisadas: 5, enviadasHoy: 9 }, new Date(2026, 0, 1));
     const hoy = estadoDeHoy(ayer, new Date(2026, 0, 2));
     expect(hoy).toMatchObject({ auto: true, supervisadas: 5, enviadasHoy: 0 });
+  });
+});
+
+describe("confirmación de envío", () => {
+  it("reconoce la de Ashby", () => {
+    const texto = "Success Thanks for your application! It was successfully submitted. We'll contact you if there are next steps.";
+    expect(parecePostulacionEnviada("https://jobs.ashbyhq.com/acme/1/application", texto)).toBe(true);
   });
 });
