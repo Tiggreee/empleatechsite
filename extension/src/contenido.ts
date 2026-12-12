@@ -1,9 +1,10 @@
 /**
- * Panel de EmpleaTech sobre los formularios de Greenhouse, Lever y Ashby. Llena lo que sabe, marca lo que falta y,
- * cuando tú envías, registra la postulación y aprende tus respuestas. Nunca presiona «Enviar».
+ * Panel de EmpleaTech sobre los formularios de Greenhouse, Lever y Ashby. Llena lo que sabe, marca lo que falta,
+ * envía cuando está completo (con tu aprobación las primeras veces), registra la postulación y aprende tus respuestas.
  */
 import type { DatosAutollenado } from "@/core/autollenado/campos";
 import { capturarRespuestas, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
+import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { Panel, esc, mensaje } from "./panel";
 
 interface Archivo {
@@ -19,6 +20,59 @@ interface Respuesta {
 
 const PENDIENTE = "empleatech-envio";
 const MIN_CAMPOS = 3;
+const CLAVE_ENVIO = "envioAutomatico";
+const CLAVE_BITACORA = "bitacoraEnvios";
+const ESPERA_MS = 8000;
+
+async function leerEstado(): Promise<EstadoEnvio> {
+  const guardado = await chrome.storage.local.get(CLAVE_ENVIO);
+  return estadoDeHoy(guardado[CLAVE_ENVIO] as Partial<EstadoEnvio> | undefined);
+}
+
+const guardarEstado = (e: EstadoEnvio) => chrome.storage.local.set({ [CLAVE_ENVIO]: e });
+
+/** Qué se mandó, a dónde y cuándo: las últimas 100, para revisarlas después. */
+async function anotar(url: string) {
+  const previo = ((await chrome.storage.local.get(CLAVE_BITACORA))[CLAVE_BITACORA] ?? []) as unknown[];
+  const registro = { url, fecha: new Date().toISOString(), respuestas: capturarRespuestas(document) };
+  await chrome.storage.local.set({ [CLAVE_BITACORA]: [...previo, registro].slice(-100) });
+}
+
+/** Vuelve a revisar justo antes de enviar: el formulario pudo cambiar mientras esperaba. */
+async function enviar(p: Panel, supervisada: boolean) {
+  const estado = await leerEstado();
+  const d = decidirEnvio(document, location.hostname, estado);
+  if (!d.puede) return p.mostrar(`<p class="error">No lo envié. ${esc(d.motivo)}</p>`);
+  await anotar(location.href);
+  await guardarEstado({ ...estado, enviadasHoy: estado.enviadasHoy + 1, supervisadas: estado.supervisadas + (supervisada ? 1 : 0) });
+  d.boton.click();
+}
+
+async function ofrecerEnvio(p: Panel) {
+  const estado = await leerEstado();
+  const d = decidirEnvio(document, location.hostname, estado);
+  if (!d.puede) return p.mostrar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
+  const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
+  if (estado.supervisadas < SUPERVISADAS) {
+    p.mostrar(`<p class="ok">Listo para enviar. Revísalo (${estado.supervisadas + 1} de ${SUPERVISADAS} supervisadas). ${hoy}</p>`);
+    return p.boton("Aprobar y enviar", () => void enviar(p, true));
+  }
+  if (!estado.auto) {
+    p.mostrar(`<p class="ok">Listo para enviar. ${hoy}</p>`);
+    p.boton("Enviar", () => void enviar(p, false));
+    return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => ofrecerEnvio(p)), false);
+  }
+  p.mostrar(`<p class="ok">Se envía solo en ${ESPERA_MS / 1000} segundos. ${hoy}</p>`);
+  const reloj = setTimeout(() => void enviar(p, false), ESPERA_MS);
+  p.boton("Cancelar", () => {
+    clearTimeout(reloj);
+    p.mostrar(`<p>Cancelado. Este lo envías tú.</p>`);
+  });
+  p.boton("Apagar el automático", () => {
+    clearTimeout(reloj);
+    void guardarEstado({ ...estado, auto: false }).then(() => ofrecerEnvio(p));
+  }, false);
+}
 
 function aArchivo(a: Archivo | undefined): File | undefined {
   if (!a) return undefined;
@@ -32,12 +86,14 @@ function aArchivo(a: Archivo | undefined): File | undefined {
 let panel: Panel | null = null;
 let vigilando = false;
 let ultimoEnvio = 0;
+/** ¿Esta pestaña la abrió «Postular mi lista»? Entonces se llena sin esperar tu clic. */
+let enCola: Promise<boolean> | undefined;
 
 function revisar(p: Panel, llenados: number) {
   const faltan = verificar(document);
   const resumen = faltan.length
     ? `Te falta${faltan.length === 1 ? "" : "n"} ${faltan.length} obligatorio${faltan.length === 1 ? "" : "s"} (marcados en rojo):`
-    : "Todo lo obligatorio está listo. Revisa y presiona «Enviar» tú.";
+    : "Todo lo obligatorio está listo.";
   p.mostrar(`<p class="${faltan.length ? "" : "ok"}">${llenados ? `Llené ${llenados} campo${llenados === 1 ? "" : "s"}. ` : ""}${resumen}</p>`);
   p.faltantes(faltan);
   p.boton("Volver a revisar", () => revisar(p, 0), false);
@@ -51,6 +107,7 @@ async function llenar(p: Panel) {
     revisar(p, res.filter((x) => x.estado === "llenado").length);
     if (r.vacante) p.anteponer(`<p>Para <strong>${esc(r.vacante.titulo)}</strong> en ${esc(r.vacante.empresa)}.</p>`);
     vigilarEnvio(p);
+    await ofrecerEnvio(p);
   } catch (e) {
     p.mostrar(`<p class="error">${esc(e instanceof Error ? e.message : "No se pudo llenar.")}</p>`);
     p.boton("Intentar de nuevo", () => void llenar(p));
@@ -63,6 +120,7 @@ async function avisarEnvio(url: string, titulo: string) {
   try {
     const r = await mensaje<{ registrada: boolean; empresa: string; puesto: string }>({ tipo: "evento", cuerpo: { tipo: "enviada", url, titulo } });
     panel ??= new Panel();
+    void mensaje({ tipo: "cola-enviada" }).catch(() => undefined);
     panel.mostrar(`<p class="ok">${r.registrada ? `Registrada en tu tracker: ${esc(r.puesto)} en ${esc(r.empresa)}.` : "Esta postulación ya estaba registrada."}</p>`);
   } catch {
     // Si la app no responde, se registra a mano con «Ya la envié» en Hoy.
@@ -86,7 +144,10 @@ function vigilarEnvio(p: Panel) {
       if (parecePostulacionEnviada(location.href, document.body?.innerText ?? "")) {
         clearInterval(reloj);
         void avisarEnvio(url, titulo);
-      } else if (++intentos > 30) clearInterval(reloj);
+      } else if (++intentos > 30) {
+        clearInterval(reloj);
+        p.mostrar(`<p class="error">El sitio no confirmó el envío. Revisa el formulario: puede pedir captcha o algún dato.</p>`);
+      }
     }, 1000);
     p.mostrar(`<p>Enviando… en cuanto el sitio confirme, la registramos en tu tracker.</p>`);
   };
@@ -124,8 +185,12 @@ function iniciar() {
 function ofrecer() {
   panel = new Panel();
   const p = panel;
-  p.mostrar(`<p>Llenamos este formulario con tu perfil, tu CV y tu carta para esta vacante. Tú revisas y envías.</p>`);
+  p.mostrar(`<p>Llenamos este formulario con tu perfil, tu CV y tu carta para esta vacante. Si está completo, se puede enviar desde aquí.</p>`);
   p.boton("Llenar con EmpleaTech", () => void llenar(p));
+  enCola ??= mensaje<boolean>({ tipo: "en-cola" }).catch(() => false);
+  void enCola.then((si) => {
+    if (si) void llenar(p);
+  });
 }
 
 /** Clic en el icono de la extensión: ofrece llenar aquí, aunque el panel se haya cerrado o el formulario sea corto. */

@@ -2,6 +2,7 @@
  * Service worker de la extensión: el único que habla con tu instalación de EmpleaTech. Las páginas de los ATS nunca
  * ven tu perfil completo; solo reciben lo que la extensión escribe en sus campos.
  */
+import { TOPE_DIARIO, urlDelFormulario } from "@/core/autollenado/envioAuto";
 import { carpetaDelDia, esCvViejo, nombreSeguroDocx } from "@/core/documentos/carpetaCv";
 import { baseDeLaApp, tokenDeLaApp } from "./config";
 
@@ -21,6 +22,9 @@ type Mensaje =
   | { tipo: "datos"; url: string }
   | { tipo: "evento"; cuerpo: Record<string, unknown> }
   | { tipo: "conectar"; token?: string }
+  | { tipo: "postular-lista"; urls?: unknown }
+  | { tipo: "en-cola" }
+  | { tipo: "cola-enviada" }
   | { tipo: "guardar-cv"; nombre?: unknown; base64?: unknown };
 
 /** Páginas desde las que se acepta la conexión de un clic: tu EmpleaTech en internet o en tu computadora. */
@@ -71,6 +75,27 @@ async function guardarCv(nombre: unknown, base64: unknown): Promise<{ ruta: stri
   return { ruta, borrados };
 }
 
+/** La lista del día se recorre de una en una: la siguiente se abre al enviar la actual o al cerrar su pestaña. */
+interface ColaDeEnvio {
+  urls: string[];
+  pestana?: number;
+}
+
+const leerCola = async () => ((await chrome.storage.session.get("cola")).cola ?? { urls: [] }) as ColaDeEnvio;
+
+async function abrirSiguiente(urls: string[]) {
+  const [url, ...resto] = urls;
+  const pestana = url ? (await chrome.tabs.create({ url, active: true })).id : undefined;
+  await chrome.storage.session.set({ cola: { urls: resto, pestana } });
+}
+
+async function avanzarSi(tabId: number | undefined) {
+  const cola = await leerCola();
+  if (tabId !== undefined && cola.pestana === tabId) await abrirSiguiente(cola.urls);
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => void avanzarSi(tabId));
+
 /**
  * Clic en el icono: activa el autollenado en cualquier sitio. `activeTab` da acceso solo a esa pestaña y solo por tu
  * clic; no pide permiso permanente sobre todas las páginas.
@@ -109,6 +134,24 @@ chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
     guardarCv(msg.nombre, msg.base64)
       .then((r) => responder({ ok: true, ...r }))
       .catch((e: unknown) => responder({ ok: false, error: e instanceof Error ? e.message : "No se pudo guardar el CV." }));
+    return true;
+  }
+  if (msg.tipo === "postular-lista") {
+    const origen = remitente.origin ?? (remitente.url ? new URL(remitente.url).origin : "");
+    const urls = Array.isArray(msg.urls) ? msg.urls.flatMap((u) => (typeof u === "string" ? (urlDelFormulario(u) ?? []) : [])).slice(0, TOPE_DIARIO) : [];
+    if (!APPS.test(origen) || !urls.length) {
+      responder({ ok: false, error: "No hay formularios de Greenhouse, Lever o Ashby en tu lista." });
+      return false;
+    }
+    void abrirSiguiente(urls).then(() => responder({ ok: true, total: urls.length }));
+    return true;
+  }
+  if (msg.tipo === "en-cola") {
+    void leerCola().then((c) => responder({ ok: true, datos: c.pestana !== undefined && c.pestana === remitente.tab?.id }));
+    return true;
+  }
+  if (msg.tipo === "cola-enviada") {
+    void avanzarSi(remitente.tab?.id).then(() => responder({ ok: true }));
     return true;
   }
   const tarea = msg.tipo === "datos" ? pedir(`/api/autollenado?url=${encodeURIComponent(msg.url)}`) : pedir("/api/autollenado", { method: "POST", body: JSON.stringify(msg.cuerpo) });
