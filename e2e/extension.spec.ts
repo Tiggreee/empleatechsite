@@ -89,7 +89,6 @@ test.describe("Extensión de Chrome", () => {
     await expect(ats.locator("#q2")).toHaveValue("No");
     expect(await ats.locator("#resume").evaluate((i: HTMLInputElement) => i.files?.[0]?.name)).toBe("CV - Ana Torres.pdf");
     await expect(ats.getByText("Para Senior Backend Developer (Node.js) en Wizeline.")).toBeVisible();
-    await expect(ats.getByRole("button", { name: "Volver a mi lista" })).toBeVisible();
     await expect(ats.getByText("Te falta 1 obligatorio (marcados en rojo):")).toBeVisible();
     await expect(ats.locator("#q3")).toHaveAttribute("data-empleatech-falta", "1");
 
@@ -100,6 +99,7 @@ test.describe("Extensión de Chrome", () => {
     await expect(ats.getByText("Listo para enviar. Revísalo (1 de 5 supervisadas). Van 0 de 10 hoy.")).toBeVisible();
     await ats.getByRole("button", { name: "Aprobar y enviar" }).click();
     await expect(ats.getByText(/Registrada en tu tracker: Senior Backend Developer \(Node\.js\) en Wizeline\./)).toBeVisible({ timeout: 15_000 });
+    await expect(ats.getByRole("button", { name: "Volver a mi lista" })).toBeVisible();
 
     // 4) En la app: quedó como postulada y la respuesta nueva se aprendió para la próxima.
     await page.goto("/postulaciones");
