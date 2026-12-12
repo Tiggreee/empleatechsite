@@ -77,12 +77,15 @@ export function etiquetaDe(el: HTMLElement): string {
 }
 
 /** Texto crudo de la etiqueta (con su asterisco), para saber si el campo es obligatorio. */
-function etiquetaCruda(el: HTMLElement): string {
+function etiquetaDeCampo(el: HTMLElement): Element | null {
   const lf = labelFor(el);
-  if (lf) return lf.textContent ?? "";
+  if (lf) return lf;
   const q = el.closest("li, fieldset, .field, .application-question, [class*='field'], [class*='Field']");
-  return (q && etiquetaDeContenedor(q, el)?.textContent) ?? "";
+  return q ? etiquetaDeContenedor(q, el) : null;
 }
+
+/** Ashby no pone asterisco en el texto: marca lo obligatorio con una clase en la etiqueta. */
+const conClaseRequerido = (l: Element | null) => /(^|[\s_])required([\s_]|$)/i.test(l?.getAttribute("class") ?? "");
 
 /** Texto de una zona para soltar archivos («Drag & drop file or Browse»): no dice qué archivo pide. */
 const ZONA_ARCHIVO = /^(drag|drop|arrastra|suelta|browse|choose|select|selecciona|upload|sube|attach|adjunta)\b/i;
@@ -102,7 +105,7 @@ function preguntaDeArchivo(el: HTMLElement, generica: string): string {
 }
 
 function esRequerido(el: HTMLElement): boolean {
-  return (el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || /[*✱]/.test(etiquetaCruda(el));
+  return (el as HTMLInputElement).required || el.getAttribute("aria-required") === "true" || conClaseRequerido(etiquetaDeCampo(el)) || /[*✱]/.test(etiquetaDeCampo(el)?.textContent ?? "");
 }
 
 /**
@@ -133,7 +136,7 @@ export function escanear(raiz: ParentNode): Control[] {
     const tipoAttr = (el.getAttribute("type") ?? "").toLowerCase();
     const nombre = el.getAttribute("name") ?? el.id ?? "";
     if (tipoAttr === "hidden" || tipoAttr === "submit" || tipoAttr === "button" || (el as HTMLInputElement).disabled) continue;
-    if (IGNORAR.test(nombre) || IGNORAR.test(el.id)) continue;
+    if (IGNORAR.test(nombre) || IGNORAR.test(el.id) || el.closest(SI_NO)) continue;
 
     if (tipoAttr === "radio" || tipoAttr === "checkbox") {
       const clave = `${tipoAttr}:${nombre}`;
@@ -181,8 +184,20 @@ export function escanear(raiz: ParentNode): Control[] {
           : [],
     });
   }
+  // Las preguntas de sí o no de Ashby son dos botones, no campos.
+  for (const caja of Array.from(raiz.querySelectorAll<HTMLElement>(SI_NO))) {
+    const botones = Array.from(caja.querySelectorAll<HTMLElement>("button[data-option]"));
+    const l = caja.parentElement ? etiquetaDeContenedor(caja.parentElement) : null;
+    if (!botones.length || !l) continue;
+    const etiqueta = limpiar(texto(l));
+    const nombre = caja.querySelector("input")?.getAttribute("name") ?? "";
+    controles.push({ el: botones[0], tipo: "radio", etiqueta, nombre, requerido: conClaseRequerido(l), campo: clasificar(etiqueta, { nombre }), opciones: botones.map((b) => ({ texto: texto(b), el: b })) });
+  }
   return controles;
 }
+
+const SI_NO = ".ashby-application-form-input-yesno";
+const marcada = (el: HTMLElement) => (el as HTMLInputElement).checked || el.getAttribute("aria-pressed") === "true";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Escritura compatible con React (los tres ATS usan componentes controlados)
@@ -193,17 +208,21 @@ function avisar(el: HTMLElement) {
   el.dispatchEvent(new Event("blur", { bubbles: true }));
 }
 
-export function asignarValor(el: HTMLElement, valor: string) {
+function fijar(el: HTMLElement, valor: string) {
   const vista = el.ownerDocument.defaultView as (Window & typeof globalThis) | null;
   const proto = el.tagName === "TEXTAREA" ? vista?.HTMLTextAreaElement.prototype : el.tagName === "SELECT" ? vista?.HTMLSelectElement.prototype : vista?.HTMLInputElement.prototype;
   const setter = proto ? Object.getOwnPropertyDescriptor(proto, "value")?.set : undefined;
   if (setter) setter.call(el, valor);
   else (el as HTMLInputElement).value = valor;
+}
+
+export function asignarValor(el: HTMLElement, valor: string) {
+  fijar(el, valor);
   avisar(el);
 }
 
 function tieneValor(c: Control): boolean {
-  if (c.tipo === "radio" || c.tipo === "checkbox") return c.opciones.some((o) => (o.el as HTMLInputElement).checked);
+  if (c.tipo === "radio" || c.tipo === "checkbox") return c.opciones.some((o) => marcada(o.el));
   if (c.tipo === "archivo") return ((c.el as HTMLInputElement).files?.length ?? 0) > 0;
   return ((c.el as HTMLInputElement).value ?? "").trim() !== "";
 }
@@ -238,8 +257,9 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
     case "radio": {
       const i = elegirOpcion(c.campo, d, c.etiqueta, c.opciones.map((o) => o.texto));
       if (i < 0) return false;
-      (c.opciones[i].el as HTMLInputElement).click();
-      return (c.opciones[i].el as HTMLInputElement).checked;
+      c.opciones[i].el.click();
+      // Los botones de sí o no se marcan al redibujar la página; `verificar` lo confirma después.
+      return c.opciones[i].el.tagName === "BUTTON" || marcada(c.opciones[i].el);
     }
     case "checkbox":
     case "combobox":
@@ -272,6 +292,36 @@ export function llenarFormulario(raiz: ParentNode, d: DatosAutollenado, archivos
   });
 }
 
+/**
+ * Buscadores de ubicación: se escribe la ciudad y se elige la sugerencia que sea de tu país. Si ninguna coincide,
+ * el campo queda vacío para que lo contestes tú. Devuelve cuántos llenó.
+ */
+export async function elegirUbicacion(doc: Document, d: DatosAutollenado, espera = 5000): Promise<number> {
+  if (!d.ciudad || !d.paisResidencia) return 0;
+  const ciudad = normalizarEtiqueta(d.ciudad);
+  const paises = (["en", "es"] as const).map((l) => normalizarEtiqueta(new Intl.DisplayNames([l], { type: "region" }).of(d.paisResidencia as string) ?? ""));
+  let llenos = 0;
+  for (const c of escanear(doc)) {
+    if (c.tipo !== "combobox" || (c.campo !== "ubicacion" && c.campo !== "ciudad") || tieneValor(c)) continue;
+    c.el.focus();
+    fijar(c.el, d.ciudad);
+    c.el.dispatchEvent(new Event("input", { bubbles: true })); // sin «blur»: cerraría las sugerencias
+    let opcion: HTMLElement | undefined;
+    for (let t = 0; !opcion && t < espera; t += 250) {
+      await new Promise((r) => setTimeout(r, 250));
+      opcion = Array.from(doc.querySelectorAll<HTMLElement>("[role='option']")).find((o) => {
+        const s = normalizarEtiqueta(texto(o));
+        return s.startsWith(ciudad) && paises.some((p) => s.includes(p));
+      });
+    }
+    if (opcion) {
+      opcion.click();
+      llenos++;
+    } else asignarValor(c.el, "");
+  }
+  return llenos;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Verificación antes de enviar
 
@@ -281,7 +331,7 @@ export const MARCA_FALTA = "data-empleatech-falta";
 export function verificar(raiz: ParentNode): Control[] {
   const faltan: Control[] = [];
   for (const c of escanear(raiz)) {
-    const marcar = c.tipo === "radio" || c.tipo === "checkbox" ? ((c.el.closest("fieldset, li, [role='radiogroup']") as HTMLElement | null) ?? c.el) : c.el;
+    const marcar = c.tipo === "radio" || c.tipo === "checkbox" ? ((c.el.closest(`fieldset, li, [role='radiogroup'], ${SI_NO}`) as HTMLElement | null) ?? c.el) : c.el;
     if (c.requerido && !tieneValor(c)) {
       marcar.setAttribute(MARCA_FALTA, "1");
       marcar.style.outline = "2px solid #fb7185";
@@ -309,7 +359,7 @@ export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta:
   for (const c of escanear(raiz)) {
     if (c.tipo === "archivo" || (c.campo && DATOS_PERSONALES.has(c.campo))) continue;
     let valor = "";
-    if (c.tipo === "radio") valor = c.opciones.find((o) => (o.el as HTMLInputElement).checked)?.texto ?? "";
+    if (c.tipo === "radio") valor = c.opciones.find((o) => marcada(o.el))?.texto ?? "";
     else if (c.tipo === "select") {
       const s = c.el as HTMLSelectElement;
       valor = s.selectedIndex >= 0 && s.value ? s.options[s.selectedIndex].text.trim() : "";

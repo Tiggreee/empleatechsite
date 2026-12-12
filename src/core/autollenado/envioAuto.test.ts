@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { parecePostulacionEnviada } from "./dom";
+import { parecePostulacionEnviada, verificar } from "./dom";
 import { decidirEnvio, estadoDeHoy, TOPE_DIARIO, urlDelFormulario } from "./envioAuto";
 
 const HOST = "job-boards.greenhouse.io";
@@ -62,5 +62,22 @@ describe("confirmación de envío", () => {
   it("reconoce la de Ashby", () => {
     const texto = "Success Thanks for your application! It was successfully submitted. We'll contact you if there are next steps.";
     expect(parecePostulacionEnviada("https://jobs.ashbyhq.com/acme/1/application", texto)).toBe(true);
+  });
+});
+
+describe("campos de Ashby", () => {
+  const html = `<div><label class="_required_x" for="q">Are you currently based in Latin America?</label>
+    <div class="ashby-application-form-input-yesno"><button data-option="yes">Yes</button><button data-option="no">No</button><input type="checkbox" name="q"></div></div>
+    <div class="_fieldEntry_x"><label class="_required_x" for="loc">Location</label><div><input role="combobox"></div></div>`;
+
+  it("cuenta como obligatorios los que solo lo dicen con una clase", () => {
+    document.body.innerHTML = html;
+    expect(verificar(document).map((c) => c.etiqueta).sort()).toEqual(["Are you currently based in Latin America?", "Location"]);
+  });
+
+  it("da por contestado el sí o no cuando hay un botón marcado", () => {
+    document.body.innerHTML = html;
+    document.querySelector("[data-option='yes']")?.setAttribute("aria-pressed", "true");
+    expect(verificar(document).map((c) => c.etiqueta)).toEqual(["Location"]);
   });
 });

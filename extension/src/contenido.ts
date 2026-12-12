@@ -3,7 +3,7 @@
  * envía cuando está completo (con tu aprobación las primeras veces), registra la postulación y aprende tus respuestas.
  */
 import type { DatosAutollenado } from "@/core/autollenado/campos";
-import { capturarRespuestas, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
+import { capturarRespuestas, elegirUbicacion, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
 import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { claveDePostulacion } from "@/core/autollenado/url";
 import { Panel, esc, mensaje } from "./panel";
@@ -132,7 +132,8 @@ async function llenar(p: Panel) {
   try {
     const r = await mensaje<Respuesta>({ tipo: "datos", url: location.href });
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
-    revisar(p, res.filter((x) => x.estado === "llenado").length);
+    const ubicaciones = await elegirUbicacion(document, r.datos);
+    revisar(p, res.filter((x) => x.estado === "llenado").length + ubicaciones);
     const cv = res.find((x) => x.campo === "cv");
     if (cv?.estado === "llenado") p.anteponer(`<p>Adjunté ${r.vacante ? "tu CV a medida" : "tu CV"}: ${esc(r.archivos.cv?.nombre ?? "")}. No subas otro.</p>`);
     else if (cv?.estado === "ya-tenia") p.anteponer(`<p class="error">El CV ya tenía un archivo y no lo cambié. Revisa que sea el que quieres.</p>`);
