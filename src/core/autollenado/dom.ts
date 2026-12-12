@@ -224,6 +224,7 @@ export function asignarValor(el: HTMLElement, valor: string) {
 function tieneValor(c: Control): boolean {
   if (c.tipo === "radio" || c.tipo === "checkbox") return c.opciones.some((o) => marcada(o.el));
   if (c.tipo === "archivo") return ((c.el as HTMLInputElement).files?.length ?? 0) > 0;
+  if (c.tipo === "combobox") return elegidoEn(c.el) !== "";
   return ((c.el as HTMLInputElement).value ?? "").trim() !== "";
 }
 
@@ -293,33 +294,40 @@ export function llenarFormulario(raiz: ParentNode, d: DatosAutollenado, archivos
 }
 
 /**
- * Buscadores de ubicación: se escribe la ciudad y se elige la sugerencia que sea de tu país. Si ninguna coincide,
- * el campo queda vacío para que lo contestes tú. Devuelve cuántos llenó.
+ * Buscadores (ubicación y similares): escribe lo que contestaste antes, o tu ciudad, y elige la sugerencia igual a tu
+ * respuesta; si no la hay, la de tu país; si no, la primera. Sin sugerencias, el campo queda vacío. Devuelve cuántos llenó.
  */
-export async function elegirUbicacion(doc: Document, d: DatosAutollenado, espera = 5000): Promise<number> {
-  if (!d.ciudad || !d.paisResidencia) return 0;
-  const ciudad = normalizarEtiqueta(d.ciudad);
-  const paises = (["en", "es"] as const).map((l) => normalizarEtiqueta(new Intl.DisplayNames([l], { type: "region" }).of(d.paisResidencia as string) ?? ""));
+export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espera = 5000): Promise<number> {
+  const region = (l: string) => (d.paisResidencia ? normalizarEtiqueta(new Intl.DisplayNames([l], { type: "region" }).of(d.paisResidencia) ?? "") : "");
+  const paises = [region("en"), region("es")].filter(Boolean);
   let llenos = 0;
   for (const c of escanear(doc)) {
-    if (c.tipo !== "combobox" || (c.campo !== "ubicacion" && c.campo !== "ciudad") || tieneValor(c)) continue;
+    if (c.tipo !== "combobox" || tieneValor(c)) continue;
+    const aprendida = d.aprendidas[normalizarEtiqueta(c.etiqueta)];
+    const buscar = aprendida ?? (c.campo === "ubicacion" || c.campo === "ciudad" ? d.ciudad : undefined);
+    if (!buscar) continue;
     c.el.focus();
-    fijar(c.el, d.ciudad);
+    fijar(c.el, buscar.split(",")[0]);
     c.el.dispatchEvent(new Event("input", { bubbles: true })); // sin «blur»: cerraría las sugerencias
-    let opcion: HTMLElement | undefined;
-    for (let t = 0; !opcion && t < espera; t += 250) {
+    let opciones: HTMLElement[] = [];
+    for (let t = 0; !opciones.length && t < espera; t += 250) {
       await new Promise((r) => setTimeout(r, 250));
-      opcion = Array.from(doc.querySelectorAll<HTMLElement>("[role='option']")).find((o) => {
-        const s = normalizarEtiqueta(texto(o));
-        return s.startsWith(ciudad) && paises.some((p) => s.includes(p));
-      });
+      opciones = Array.from(doc.querySelectorAll<HTMLElement>("[role='option']"));
     }
+    const con = (f: (s: string) => boolean) => opciones.find((o) => f(normalizarEtiqueta(texto(o))));
+    const opcion = (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? con((s) => paises.some((p) => s.includes(p))) ?? opciones[0];
     if (opcion) {
       opcion.click();
       llenos++;
     } else asignarValor(c.el, "");
   }
   return llenos;
+}
+
+/** Lo elegido en un buscador: en el propio campo o, en los de Greenhouse, en una etiqueta a un lado. */
+function elegidoEn(el: HTMLElement): string {
+  const aparte = el.closest("[class*='control']")?.querySelector("[class*='single-value'], [class*='singleValue']");
+  return (el as HTMLInputElement).value.trim() || texto(aparte);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -363,7 +371,8 @@ export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta:
     else if (c.tipo === "select") {
       const s = c.el as HTMLSelectElement;
       valor = s.selectedIndex >= 0 && s.value ? s.options[s.selectedIndex].text.trim() : "";
-    } else if (c.tipo !== "checkbox" && c.tipo !== "combobox") valor = ((c.el as HTMLInputElement).value ?? "").trim();
+    } else if (c.tipo === "combobox") valor = elegidoEn(c.el);
+    else if (c.tipo !== "checkbox") valor = ((c.el as HTMLInputElement).value ?? "").trim();
     const clave = normalizarEtiqueta(c.etiqueta);
     if (valor && clave.length >= 4) out.push({ clave, etiqueta: c.etiqueta, valor: valor.slice(0, 2000) });
   }

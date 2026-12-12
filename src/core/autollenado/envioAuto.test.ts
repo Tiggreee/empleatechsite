@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
-import { parecePostulacionEnviada, verificar } from "./dom";
+import type { DatosAutollenado } from "./campos";
+import { capturarRespuestas, elegirSugerencias, parecePostulacionEnviada, verificar } from "./dom";
 import { decidirEnvio, estadoDeHoy, TOPE_DIARIO, urlDelFormulario } from "./envioAuto";
 
 const HOST = "job-boards.greenhouse.io";
@@ -79,5 +80,35 @@ describe("campos de Ashby", () => {
     document.body.innerHTML = html;
     document.querySelector("[data-option='yes']")?.setAttribute("aria-pressed", "true");
     expect(verificar(document).map((c) => c.etiqueta)).toEqual(["Location"]);
+  });
+});
+
+describe("buscadores", () => {
+  const datos = (extra: object) => ({ respuestas: {}, aprendidas: {}, ...extra }) as unknown as DatosAutollenado;
+  const montar = (sugerencias: string[]) => {
+    document.body.innerHTML = `<label for="l">Location</label><input id="l" role="combobox"><ul></ul>`;
+    const campo = document.querySelector("input") as HTMLInputElement;
+    campo.addEventListener("input", () => {
+      (document.querySelector("ul") as HTMLElement).innerHTML = sugerencias.map((s) => `<li role="option">${s}</li>`).join("");
+      for (const li of Array.from(document.querySelectorAll("li"))) li.addEventListener("click", () => (campo.value = li.textContent ?? ""));
+    });
+    return campo;
+  };
+
+  it("elige la sugerencia igual a lo que contestaste antes", async () => {
+    const campo = montar(["Morelia, Colombia", "Morelia, Michoacán, Mexico"]);
+    await elegirSugerencias(document, datos({ aprendidas: { location: "Morelia, Michoacán, Mexico" } }), 500);
+    expect(campo.value).toBe("Morelia, Michoacán, Mexico");
+  });
+
+  it("sin país ni respuesta previa, toma la primera", async () => {
+    const campo = montar(["Morelia, Michoacán, Mexico", "Morella, Spain"]);
+    await elegirSugerencias(document, datos({ ciudad: "Morelia" }), 500);
+    expect(campo.value).toBe("Morelia, Michoacán, Mexico");
+  });
+
+  it("aprende lo que elegiste en un buscador", () => {
+    montar([]).value = "Morelia, Michoacán, Mexico";
+    expect(capturarRespuestas(document)).toEqual([{ clave: "location", etiqueta: "Location", valor: "Morelia, Michoacán, Mexico" }]);
   });
 });
