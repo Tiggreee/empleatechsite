@@ -20,7 +20,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
   por listar seis nombres de sitios; tampoco van en el mosaico ni en la marquesina):
 
   > EmpleaTech es tu asistente personal de búsqueda de empleo. Esta extensión es su compañera en el navegador: cuando
-  > abres el formulario de una vacante, lo llena por ti con tu perfil y deja todo listo para que tú lo revises y lo envíes.
+  > abres el formulario de una vacante, lo llena por ti con tu perfil y, si queda completo, lo envía cuando tú lo apruebas.
   >
   > Qué hace:
   > • En los formularios de postulación de las plataformas de reclutamiento compatibles, llena tus datos, contesta las preguntas que ya conoce, adjunta tu CV y tu carta para esa vacante y marca en rojo lo que falta.
@@ -28,7 +28,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
   > • Cuando envías, registra la postulación en tu seguimiento y aprende tus respuestas nuevas para la próxima vez.
   >
   > Qué no hace:
-  > • Envía solo formularios completos, primero con tu aprobación; máximo 10 al día.
+  > • No envía formularios incompletos ni más de 10 al día; el envío automático solo funciona si tú lo activas.
   > • No marca casillas de términos ni resuelve captchas.
   > • No lee otras páginas ni manda tus datos a nadie más que a tu EmpleaTech.
   >
@@ -43,7 +43,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 
 ## Prácticas de privacidad
 
-- **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech, siempre a petición del usuario y sin enviarlos por él.
+- **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech, y enviar los formularios completos cuando el usuario lo aprueba o activa el envío automático, con un máximo de 10 al día.
 - **Justificación de permisos:**
   - `storage`: guarda solo la dirección de la cuenta de EmpleaTech del usuario y su token de conexión.
   - `activeTab` y `scripting`: cuando el usuario hace clic en el icono de la extensión, muestra el panel de autollenado en esa pestaña, aunque el formulario esté en otro sitio. No hay acceso sin ese clic.
