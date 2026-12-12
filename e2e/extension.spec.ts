@@ -101,6 +101,12 @@ test.describe("Extensión de Chrome", () => {
     await expect(ats.getByText(/Registrada en tu tracker: Senior Backend Developer \(Node\.js\) en Wizeline\./)).toBeVisible({ timeout: 15_000 });
     await expect(ats.getByRole("button", { name: "Volver a mi lista" })).toBeVisible();
 
+    // Volver a la misma vacante no ofrece mandarla dos veces.
+    await ats.goto(FORMULARIO);
+    await ats.getByRole("button", { name: "Llenar con EmpleaTech" }).click();
+    await expect(ats.getByText(/A esta ya le diste enviar/)).toBeVisible();
+    await expect(ats.getByRole("button", { name: "Aprobar y enviar" })).toHaveCount(0);
+
     // 4) En la app: quedó como postulada y la respuesta nueva se aprendió para la próxima.
     await page.goto("/postulaciones");
     await expect(page.getByRole("region", { name: "Postulada" }).getByText("Senior Backend Developer (Node.js)", { exact: true })).toBeVisible();
