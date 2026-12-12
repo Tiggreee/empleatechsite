@@ -50,8 +50,17 @@ export class Panel {
   }
 
   cerrar() {
+    this.guardia.disconnect();
     this.host.remove();
   }
+
+  /** Greenhouse redibuja toda la página al terminar de cargar y se lleva lo que no es suyo: se vuelve a poner. */
+  private readonly guardia = new MutationObserver(() => {
+    if (this.host.isConnected || this.repuestos >= 20) return;
+    this.repuestos++;
+    document.documentElement.appendChild(this.host);
+  });
+  private repuestos = 0;
 
   constructor() {
     const host = (this.host = document.createElement("div"));
@@ -63,8 +72,9 @@ export class Panel {
         <div id="cuerpo" aria-live="polite"></div>
       </section>`;
     this.cuerpo = raiz.getElementById("cuerpo") as HTMLElement;
-    raiz.querySelector(".cerrar")?.addEventListener("click", () => host.remove());
+    raiz.querySelector(".cerrar")?.addEventListener("click", () => this.cerrar());
     document.documentElement.appendChild(host);
+    this.guardia.observe(document, { childList: true, subtree: true });
   }
 
   mostrar(html: string) {
