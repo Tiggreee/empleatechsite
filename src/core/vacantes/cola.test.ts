@@ -9,7 +9,7 @@ const HOY = new Date(2026, 8, 28, 12, 0, 0);
 const CV = "Backend con Node.js, PostgreSQL y Docker.";
 
 function vp(id: string, fuente: FuenteId, descripcion = "Requisitos: Node.js, PostgreSQL y Docker."): VacantePuntuada {
-  const v = crearVacante(fuente, { idExterno: id, titulo: `Backend ${id}`, empresa: "Acme", url: `https://ejemplo.com/${id}`, descripcion });
+  const v = crearVacante(fuente, { idExterno: id, titulo: `Backend ${id}`, empresa: `Acme ${id}`, url: `https://ejemplo.com/${id}`, descripcion });
   if (!v) throw new Error("vacante inválida");
   return puntuar(v, CV, RESPUESTAS_VACIAS, HOY);
 }
@@ -23,6 +23,14 @@ describe("cola diaria", () => {
     expect(enviadasHoy(tracker, HOY)).toBe(1);
     expect(cola.faltanHoy).toBe(2);
     expect(cola.items).toHaveLength(2);
+  });
+
+  it("deja una vacante por empresa y ninguna donde ya hay un proceso abierto", () => {
+    let tracker = crear([], { empresa: "acme 1", puesto: "Otro" }, HOY, "p1");
+    tracker = marcarPostulada(tracker, "p1", [...SELLO_ITEMS], HOY);
+    const repetida = { ...vp("3", "getonboard"), vacante: { ...vp("3", "getonboard").vacante, empresa: "Acme 2" } };
+    const cola = armarCola([vp("1", "remotive"), vp("2", "remotive"), repetida], tracker, { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(cola.items.map((x) => x.vacante.empresa)).toEqual(["Acme 2"]);
   });
 
   it("no pasa del tope por plataforma y reparte entre fuentes", () => {
