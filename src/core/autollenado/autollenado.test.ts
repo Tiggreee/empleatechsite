@@ -184,3 +184,14 @@ describe("reconocer la vacante por la URL del formulario", () => {
     expect(clavesDeVacante({ fuente: "greenhouse", idExterno: "wizeline/7027885", url: "https://job-boards.greenhouse.io/wizeline/jobs/7027885" })).toContain("greenhouse:7027885");
   });
 });
+
+describe("casillas sin name", () => {
+  it("una casilla o un radio con id pero sin name no tumba el escaneo (visto en el aviso de cookies de una página real)", () => {
+    document.body.innerHTML = `
+      <div><label for="cookies-analytics">Analytics</label><input id="cookies-analytics" type="checkbox"></div>
+      <div><label for="plan-a">Plan A</label><input id="plan-a" type="radio"></div>
+      <form><label for="first_name">First Name *</label><input id="first_name" name="first_name" required></form>`;
+    expect(() => verificar(document)).not.toThrow();
+    expect(verificar(document).map((c) => c.etiqueta)).toEqual(["First Name"]);
+  });
+});
