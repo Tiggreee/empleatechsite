@@ -137,12 +137,17 @@ export function escanear(raiz: ParentNode): Control[] {
     const nombre = el.getAttribute("name") ?? el.id ?? "";
     if (tipoAttr === "hidden" || tipoAttr === "submit" || tipoAttr === "button" || (el as HTMLInputElement).disabled) continue;
     if (IGNORAR.test(nombre) || IGNORAR.test(el.id) || el.closest(SI_NO)) continue;
+    // react-select añade un input oculto solo para la validación del navegador; la pregunta ya está en su combobox.
+    if (!nombre && el.getAttribute("aria-hidden") === "true" && el.parentElement?.querySelector("[role='combobox'][aria-required='true']")) continue;
 
     if (tipoAttr === "radio" || tipoAttr === "checkbox") {
       const clave = `${tipoAttr}:${nombre}`;
       if (!nombre || gruposVistos.has(clave)) continue;
       gruposVistos.add(clave);
-      const grupo = Array.from(raiz.querySelectorAll<HTMLInputElement>(`input[type="${tipoAttr}"][name="${escapar(nombre)}"]`));
+      // Sin `name`, `nombre` es el id y el selector no encontraría a nadie: el grupo es la casilla sola.
+      const grupo = el.hasAttribute("name")
+        ? Array.from(raiz.querySelectorAll<HTMLInputElement>(`input[type="${tipoAttr}"][name="${escapar(nombre)}"]`))
+        : [el as HTMLInputElement];
       const l = preguntaDeGrupo(grupo);
       const cruda = l?.textContent ?? "";
       const pregunta = limpiar(cruda) || etiquetaDe(grupo[0]);
@@ -306,13 +311,20 @@ export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espe
     const aprendida = d.aprendidas[normalizarEtiqueta(c.etiqueta)];
     const buscar = aprendida ?? (c.campo === "ubicacion" || c.campo === "ciudad" ? d.ciudad : undefined);
     if (!buscar) continue;
+    // La página puede tener otras listas (en Greenhouse, los países del teléfono): solo cuentan las de este campo.
+    const previas = new Set(doc.querySelectorAll("[role='option']"));
+    const propias = () => {
+      const lista = doc.getElementById(c.el.getAttribute("aria-controls") ?? c.el.getAttribute("aria-owns") ?? "");
+      const todas = Array.from((lista ?? doc).querySelectorAll<HTMLElement>("[role='option']"));
+      return lista ? todas : todas.filter((o) => !previas.has(o));
+    };
     c.el.focus();
     fijar(c.el, buscar.split(",")[0]);
     c.el.dispatchEvent(new Event("input", { bubbles: true })); // sin «blur»: cerraría las sugerencias
     let opciones: HTMLElement[] = [];
     for (let t = 0; !opciones.length && t < espera; t += 250) {
       await new Promise((r) => setTimeout(r, 250));
-      opciones = Array.from(doc.querySelectorAll<HTMLElement>("[role='option']"));
+      opciones = propias();
     }
     const con = (f: (s: string) => boolean) => opciones.find((o) => f(normalizarEtiqueta(texto(o))));
     const opcion = (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? con((s) => paises.some((p) => s.includes(p))) ?? opciones[0];
@@ -326,7 +338,9 @@ export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espe
 
 /** Lo elegido en un buscador: en el propio campo o, en los de Greenhouse, en una etiqueta a un lado. */
 function elegidoEn(el: HTMLElement): string {
-  const aparte = el.closest("[class*='control']")?.querySelector("[class*='single-value'], [class*='singleValue']");
+  const aparte = el.closest("[class*='control']")?.querySelector("[class*='single-value'], [class*='singleValue'], [class*='multi-value']");
+  // En react-select (Greenhouse) lo escrito no cuenta hasta elegir una opción.
+  if (el.classList.contains("select__input")) return texto(aparte);
   return (el as HTMLInputElement).value.trim() || texto(aparte);
 }
 

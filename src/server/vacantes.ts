@@ -19,7 +19,7 @@ import {
 } from "@/core/vacantes/busqueda";
 import { oportunidades, type Oportunidad } from "@/core/vacantes/oportunidades";
 import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarEmpresasNuevas, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
-import { FUENTES, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
+import { DIAS_VIGENCIA, FUENTES, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
 import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { calcularAprendizaje } from "./aprendizaje";
@@ -138,13 +138,20 @@ const seMuestra = (v: { paises?: unknown; titulo?: unknown }, f: FiltroLista) =>
     { soloRemoto: false, paises: f.paises, ocultarEntrada: f.ocultarEntrada },
   ).ok;
 
+/**
+ * Una vacante por revisar caduca a los DIAS_VIGENCIA de publicada (o de encontrada, si la fuente no da fecha). Se sigue
+ * guardando, para que un descarte no reaparezca; lo que ya guardaste o descartaste no caduca. En SQL, para que las
+ * viejas no ocupen el límite de la lista.
+ */
+const VIGENTE = `(estado <> 'nueva' or coalesce((datos_json->>'publicadaEn')::timestamptz, encontrada_en) > now() - make_interval(days => ${DIAS_VIGENCIA}))`;
+
 export async function listarVacantes(estado: EstadoVacante = "nueva", limite = 200): Promise<VacanteGuardada[]> {
   if (estado === "nueva") await repuntuarSiCambio();
   const filtro: FiltroLista = estado === "nueva" ? await filtroDeLista() : { paises: [], ocultarEntrada: false };
   const { rows } = await getPool().query(
     `select datos_json, resumen_json, prioridad_json, estado, encontrada_en
        from vacantes
-      where profile_id = $1 and estado = $2
+      where profile_id = $1 and estado = $2 and ${VIGENTE}
       order by score desc nulls last, encontrada_en desc
       limit $3`,
     [APP_PROFILE_ID, estado, Math.max(1, Math.min(500, limite))],
@@ -195,7 +202,7 @@ export async function obtenerVacante(id: string): Promise<VacanteGuardada> {
 
 export async function contarVacantes(): Promise<Record<EstadoVacante, number>> {
   const [{ rows }, filtro] = await Promise.all([
-    getPool().query(`select estado, datos_json->'paises' as paises, datos_json->>'titulo' as titulo from vacantes where profile_id = $1`, [APP_PROFILE_ID]),
+    getPool().query(`select estado, datos_json->'paises' as paises, datos_json->>'titulo' as titulo from vacantes where profile_id = $1 and ${VIGENTE}`, [APP_PROFILE_ID]),
     filtroDeLista(),
   ]);
   const out: Record<EstadoVacante, number> = { nueva: 0, guardada: 0, descartada: 0 };
