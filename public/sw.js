@@ -1,5 +1,5 @@
 ﻿/* Service worker de EmpleaTech: deja la app usable sin conexión. No intercepta nada fuera de este origen. */
-const VERSION = "empleatech-v1";
+const VERSION = "empleatech-v2";
 const PAGINAS = ["/", "/panel", "/analizar", "/cv", "/postulaciones", "/inteligencia"];
 const MAX_ENTRADAS = 250;
 
@@ -14,7 +14,8 @@ function activosDe(texto) {
 async function guardar(cache, url) {
   try {
     const res = await fetch(url, { cache: "reload" });
-    if (res.ok) {
+    // Una redirección (a la entrada o a la presentación) no se guarda como si fuera la página pedida.
+    if (res.ok && !res.redirected) {
       await cache.put(url, res.clone());
       return res;
     }

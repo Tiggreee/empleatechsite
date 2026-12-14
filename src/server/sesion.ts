@@ -56,12 +56,14 @@ export async function leerToken(token: string | null | undefined, tipo: TipoToke
   return iguales(firma, await firmar(`${t}.${sello}.${vence}`, secreto)) ? { sello } : null;
 }
 
-/** Rutas que se pueden ver sin sesión: la pantalla de entrada y lo que el navegador pide solo (íconos, manifest). */
+import { esPaginaDePresentacion } from "../config/rutas";
+
+/** Rutas que se pueden ver sin sesión: la entrada, la presentación, la privacidad y lo que el navegador pide solo. */
 export function rutaPublica(ruta: string): boolean {
   return (
     ruta === "/entrar" ||
-    ruta === "/privacidad" ||
+    esPaginaDePresentacion(ruta) ||
     ruta.startsWith("/api/acceso") ||
-    /^\/(favicon\.ico|icon(\/.*)?|apple-icon.*|manifest\.webmanifest|robots\.txt|opengraph-image.*|sw\.js)$/.test(ruta)
+    /^\/(favicon\.ico|icon(\/.*)?|apple-icon.*|manifest\.webmanifest|robots\.txt|sitemap\.xml|opengraph-image.*|sw\.js)$/.test(ruta)
   );
 }
