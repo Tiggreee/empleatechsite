@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { APP_PROFILE_ID, APP_PROFILE_NAME } from "@/config/app";
+import { APP_PROFILE_NAME } from "@/config/app";
 import { sanitizarResumen } from "@/core/analisis/resumen";
 import { respuestasConElCv } from "@/core/perfil/delCv";
 import type { PerfilJson } from "@/core/perfil/estructurado";
@@ -24,7 +24,7 @@ import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { calcularAprendizaje } from "./aprendizaje";
 import { loadState } from "./app-state";
-import { getPool, withTransaction } from "./db";
+import { comoUsuario, consulta } from "./db";
 import { ADAPTADORES, EMPRESAS_AGREGADAS, EMPRESAS_INICIALES, contextoReal } from "./fuentes";
 import { contextoFalso } from "./fuentes/falsas";
 
@@ -53,15 +53,15 @@ function respuestasParaOrdenar(respuestas: Respuestas, cv: PerfilJson | undefine
   return respuestasParaPuntuar(respuestasConElCv(respuestas, cv, ahora), cv?.basics.location?.countryCode);
 }
 
-async function asegurarPerfil(client: PoolClient): Promise<void> {
-  await client.query(`insert into profiles (id, display_name) values ($1, $2) on conflict (id) do nothing`, [APP_PROFILE_ID, APP_PROFILE_NAME]);
+async function asegurarPerfil(client: PoolClient, usuario: string): Promise<void> {
+  await client.query(`insert into profiles (id, display_name) values ($1, $2) on conflict (id) do nothing`, [usuario, APP_PROFILE_NAME]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Preferencias
 
-export async function leerPreferencias(): Promise<PreferenciasBusqueda> {
-  const [{ perfil }, fila] = await Promise.all([loadState(), getPool().query(`select busqueda_json from profiles where id = $1`, [APP_PROFILE_ID])]);
+export async function leerPreferencias(usuario: string): Promise<PreferenciasBusqueda> {
+  const [{ perfil }, fila] = await Promise.all([loadState(usuario), consulta(usuario, `select busqueda_json from profiles where id = $1`, [usuario])]);
   const activo = cvActivo(perfil);
   const cv = activo ? estructuradoDe(activo) : undefined;
   const base = preferenciasIniciales(cv, respuestasConElCv(perfil.respuestas, cv, new Date()), EMPRESAS_INICIALES);
@@ -69,11 +69,11 @@ export async function leerPreferencias(): Promise<PreferenciasBusqueda> {
   return guardadas && Object.keys(guardadas).length ? sanitizarPreferencias(sumarEmpresasNuevas(guardadas, EMPRESAS_AGREGADAS), base) : base;
 }
 
-export async function guardarPreferencias(crudo: unknown): Promise<PreferenciasBusqueda> {
-  const p = sanitizarPreferencias(crudo, await leerPreferencias());
-  await withTransaction(async (client) => {
-    await asegurarPerfil(client);
-    await client.query(`update profiles set busqueda_json = $2::jsonb, updated_at = now() where id = $1`, [APP_PROFILE_ID, JSON.stringify(p)]);
+export async function guardarPreferencias(usuario: string, crudo: unknown): Promise<PreferenciasBusqueda> {
+  const p = sanitizarPreferencias(crudo, await leerPreferencias(usuario));
+  await comoUsuario(usuario, async (client) => {
+    await asegurarPerfil(client, usuario);
+    await client.query(`update profiles set busqueda_json = $2::jsonb, updated_at = now() where id = $1`, [usuario, JSON.stringify(p)]);
   });
   return p;
 }
@@ -91,19 +91,20 @@ function prioridadSegura(x: unknown): Prioridad {
 }
 
 /** Vuelve a puntuar las vacantes por revisar que se calcularon con otro CV u otras respuestas. */
-export async function repuntuarSiCambio(ahora = new Date()): Promise<number> {
-  const { perfil } = await loadState();
+export async function repuntuarSiCambio(usuario: string, ahora = new Date()): Promise<number> {
+  const { perfil } = await loadState(usuario);
   const cv = cvActivo(perfil);
   if (!cv) return 0;
-  const aprendizaje = await calcularAprendizaje(ahora);
+  const aprendizaje = await calcularAprendizaje(usuario, ahora);
   const respuestas = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
   const huella = huellaPuntaje(cv, respuestas, huellaAprendizaje(aprendizaje));
-  const { rows } = await getPool().query(
+  const { rows } = await consulta(
+    usuario,
     `select id, datos_json from vacantes where profile_id = $1 and estado = 'nueva' and huella is distinct from $2 limit 500`,
-    [APP_PROFILE_ID, huella],
+    [usuario, huella],
   );
   if (!rows.length) return 0;
-  await withTransaction(async (client) => {
+  await comoUsuario(usuario, async (client) => {
     for (const r of rows) {
       // Las guardadas antes de que se dedujeran modalidad y países del título y la ubicación se corrigen aquí.
       const v = completarVacante(r.datos_json as Vacante);
@@ -111,7 +112,7 @@ export async function repuntuarSiCambio(ahora = new Date()): Promise<number> {
       await client.query(
         `update vacantes set datos_json = $3::jsonb, resumen_json = $4::jsonb, prioridad_json = $5::jsonb, score = $6, huella = $7, actualizada_en = now()
           where profile_id = $1 and id = $2`,
-        [APP_PROFILE_ID, r.id, JSON.stringify(v), JSON.stringify(p.resumen), JSON.stringify(p.prioridad), p.prioridad.valor, huella],
+        [usuario, r.id, JSON.stringify(v), JSON.stringify(p.resumen), JSON.stringify(p.prioridad), p.prioridad.valor, huella],
       );
     }
   });
@@ -124,8 +125,8 @@ type FiltroLista = { paises: string[]; ocultarEntrada: boolean };
  * Con qué se filtra «Por revisar»: los países donde puedes trabajar (los que declaraste o, si no, el de tu CV, como al
  * puntuar) y si ocultas becas y puestos junior.
  */
-async function filtroDeLista(): Promise<FiltroLista> {
-  const [{ perfil }, prefs] = await Promise.all([loadState(), leerPreferencias()]);
+async function filtroDeLista(usuario: string): Promise<FiltroLista> {
+  const [{ perfil }, prefs] = await Promise.all([loadState(usuario), leerPreferencias(usuario)]);
   const cv = cvActivo(perfil);
   const paises = respuestasParaOrdenar(perfil.respuestas, cv ? estructuradoDe(cv) : undefined, new Date()).paisesAutorizado;
   return { paises, ocultarEntrada: prefs.ocultarEntrada };
@@ -145,16 +146,17 @@ const seMuestra = (v: { paises?: unknown; titulo?: unknown }, f: FiltroLista) =>
  */
 const VIGENTE = `(estado <> 'nueva' or coalesce((datos_json->>'publicadaEn')::timestamptz, encontrada_en) > now() - make_interval(days => ${DIAS_VIGENCIA}))`;
 
-export async function listarVacantes(estado: EstadoVacante = "nueva", limite = 200): Promise<VacanteGuardada[]> {
-  if (estado === "nueva") await repuntuarSiCambio();
-  const filtro: FiltroLista = estado === "nueva" ? await filtroDeLista() : { paises: [], ocultarEntrada: false };
-  const { rows } = await getPool().query(
+export async function listarVacantes(usuario: string, estado: EstadoVacante = "nueva", limite = 200): Promise<VacanteGuardada[]> {
+  if (estado === "nueva") await repuntuarSiCambio(usuario);
+  const filtro: FiltroLista = estado === "nueva" ? await filtroDeLista(usuario) : { paises: [], ocultarEntrada: false };
+  const { rows } = await consulta(
+    usuario,
     `select datos_json, resumen_json, prioridad_json, estado, encontrada_en
        from vacantes
       where profile_id = $1 and estado = $2 and ${VIGENTE}
       order by score desc nulls last, encontrada_en desc
       limit $3`,
-    [APP_PROFILE_ID, estado, Math.max(1, Math.min(500, limite))],
+    [usuario, estado, Math.max(1, Math.min(500, limite))],
   );
   return rows.flatMap((r) => {
     const resumen = sanitizarResumen(r.resumen_json);
@@ -174,11 +176,11 @@ export interface OportunidadesDeMejora {
 }
 
 /** Qué te subiría más el puntaje, sobre las vacantes por revisar y las guardadas (ver core/vacantes/oportunidades). */
-export async function oportunidadesDeMejora(ahora = new Date()): Promise<OportunidadesDeMejora> {
-  const { perfil } = await loadState();
+export async function oportunidadesDeMejora(usuario: string, ahora = new Date()): Promise<OportunidadesDeMejora> {
+  const { perfil } = await loadState(usuario);
   const cv = cvActivo(perfil);
   if (!cv) return { oportunidades: [], empleos: 0, sobre90: 0, mejor: null };
-  const items = [...(await listarVacantes("nueva", 300)), ...(await listarVacantes("guardada", 200))];
+  const items = [...(await listarVacantes(usuario, "nueva", 300)), ...(await listarVacantes(usuario, "guardada", 200))];
   const empleos = items.filter((i) => i.vacante.tipo !== "proyecto" && i.prioridad.valor !== null);
   const valores = empleos.map((i) => i.prioridad.valor as number);
   return {
@@ -189,10 +191,11 @@ export async function oportunidadesDeMejora(ahora = new Date()): Promise<Oportun
   };
 }
 
-export async function obtenerVacante(id: string): Promise<VacanteGuardada> {
-  const { rows } = await getPool().query(
+export async function obtenerVacante(usuario: string, id: string): Promise<VacanteGuardada> {
+  const { rows } = await consulta(
+    usuario,
     `select datos_json, resumen_json, prioridad_json, estado, encontrada_en from vacantes where profile_id = $1 and id = $2`,
-    [APP_PROFILE_ID, id.slice(0, 300)],
+    [usuario, id.slice(0, 300)],
   );
   const r = rows[0];
   const resumen = r && sanitizarResumen(r.resumen_json);
@@ -200,10 +203,10 @@ export async function obtenerVacante(id: string): Promise<VacanteGuardada> {
   return { vacante: r.datos_json as Vacante, resumen, prioridad: prioridadSegura(r.prioridad_json), estado: r.estado as EstadoVacante, encontradaEn: new Date(r.encontrada_en).toISOString() };
 }
 
-export async function contarVacantes(): Promise<Record<EstadoVacante, number>> {
+export async function contarVacantes(usuario: string): Promise<Record<EstadoVacante, number>> {
   const [{ rows }, filtro] = await Promise.all([
-    getPool().query(`select estado, datos_json->'paises' as paises, datos_json->>'titulo' as titulo from vacantes where profile_id = $1 and ${VIGENTE}`, [APP_PROFILE_ID]),
-    filtroDeLista(),
+    consulta(usuario, `select estado, datos_json->'paises' as paises, datos_json->>'titulo' as titulo from vacantes where profile_id = $1 and ${VIGENTE}`, [usuario]),
+    filtroDeLista(usuario),
   ]);
   const out: Record<EstadoVacante, number> = { nueva: 0, guardada: 0, descartada: 0 };
   for (const r of rows) {
@@ -213,9 +216,9 @@ export async function contarVacantes(): Promise<Record<EstadoVacante, number>> {
   return out;
 }
 
-export async function cambiarEstadoVacante(id: string, estado: EstadoVacante): Promise<void> {
+export async function cambiarEstadoVacante(usuario: string, id: string, estado: EstadoVacante): Promise<void> {
   if (!ESTADOS_VACANTE.includes(estado)) throw new ErrorVacantes(400, "Estado inválido.");
-  const r = await getPool().query(`update vacantes set estado = $3, actualizada_en = now() where profile_id = $1 and id = $2`, [APP_PROFILE_ID, id.slice(0, 300), estado]);
+  const r = await consulta(usuario, `update vacantes set estado = $3, actualizada_en = now() where profile_id = $1 and id = $2`, [usuario, id.slice(0, 300), estado]);
   if (!r.rowCount) throw new ErrorVacantes(404, "Vacante no encontrada.");
 }
 
@@ -226,16 +229,16 @@ export interface EstadoFuente {
   detalle?: string;
 }
 
-export async function consultasPorFuente(): Promise<EstadoFuente[]> {
-  const { rows } = await getPool().query(`select fuente, ultima_en, estado, detalle from consultas_fuente where profile_id = $1`, [APP_PROFILE_ID]);
+export async function consultasPorFuente(usuario: string): Promise<EstadoFuente[]> {
+  const { rows } = await consulta(usuario, `select fuente, ultima_en, estado, detalle from consultas_fuente where profile_id = $1`, [usuario]);
   return rows
     .filter((r) => (FUENTES as readonly string[]).includes(r.fuente))
     .map((r) => ({ fuente: r.fuente as FuenteId, ultimaEn: new Date(r.ultima_en).toISOString(), estado: r.estado, ...(r.detalle ? { detalle: r.detalle } : {}) }));
 }
 
-async function guardarResultados(puntuadas: VacantePuntuada[], reporte: ResultadoFuente[], ahora: Date, huella: string): Promise<number> {
-  return withTransaction(async (client) => {
-    await asegurarPerfil(client);
+async function guardarResultados(usuario: string, puntuadas: VacantePuntuada[], reporte: ResultadoFuente[], ahora: Date, huella: string): Promise<number> {
+  return comoUsuario(usuario, async (client) => {
+    await asegurarPerfil(client, usuario);
     let nuevas = 0;
     for (const p of puntuadas) {
       // Una vacante descartada o ya guardada conserva su estado aunque vuelva a aparecer.
@@ -246,7 +249,7 @@ async function guardarResultados(puntuadas: VacantePuntuada[], reporte: Resultad
            set datos_json = excluded.datos_json, resumen_json = excluded.resumen_json, prioridad_json = excluded.prioridad_json,
                score = excluded.score, huella = excluded.huella, actualizada_en = excluded.actualizada_en
          returning (xmax = 0) as insertada`,
-        [APP_PROFILE_ID, p.vacante.id, p.vacante.fuente, JSON.stringify(p.vacante), JSON.stringify(p.resumen), JSON.stringify(p.prioridad), p.prioridad.valor, ahora.toISOString(), huella],
+        [usuario, p.vacante.id, p.vacante.fuente, JSON.stringify(p.vacante), JSON.stringify(p.resumen), JSON.stringify(p.prioridad), p.prioridad.valor, ahora.toISOString(), huella],
       );
       if (r.rows[0]?.insertada) nuevas++;
     }
@@ -255,7 +258,7 @@ async function guardarResultados(puntuadas: VacantePuntuada[], reporte: Resultad
       await client.query(
         `insert into consultas_fuente (profile_id, fuente, ultima_en, estado, detalle) values ($1, $2, $3, $4, $5)
          on conflict (profile_id, fuente) do update set ultima_en = excluded.ultima_en, estado = excluded.estado, detalle = excluded.detalle`,
-        [APP_PROFILE_ID, r.fuente, ahora.toISOString(), r.estado, r.detalle ?? null],
+        [usuario, r.fuente, ahora.toISOString(), r.estado, r.detalle ?? null],
       );
     }
     return nuevas;
@@ -269,16 +272,16 @@ export interface ResultadoBusqueda {
 }
 
 /** Busca en las plataformas elegidas, puntúa contra el CV activo y guarda. */
-export async function buscarAhora(ahora = new Date()): Promise<ResultadoBusqueda> {
-  const { perfil } = await loadState();
+export async function buscarAhora(usuario: string, ahora = new Date()): Promise<ResultadoBusqueda> {
+  const { perfil } = await loadState(usuario);
   const cv = cvActivo(perfil);
   if (!cv) throw new ErrorVacantes(409, "Primero sube tu CV: lo usamos para buscar y ordenar las vacantes.");
-  const prefs = await leerPreferencias();
+  const prefs = await leerPreferencias(usuario);
   if (!prefs.fuentes.length) throw new ErrorVacantes(400, "Elige al menos una plataforma.");
   if (!prefs.palabras.length) throw new ErrorVacantes(400, "Escribe al menos un puesto o palabra clave a buscar.");
 
   // Solo cuentan las consultas exitosas para el intervalo: si una fuente falló, se puede reintentar.
-  const ultimas = Object.fromEntries((await consultasPorFuente()).filter((c) => c.estado === "ok").map((c) => [c.fuente, new Date(c.ultimaEn)]));
+  const ultimas = Object.fromEntries((await consultasPorFuente(usuario)).filter((c) => c.estado === "ok").map((c) => [c.fuente, new Date(c.ultimaEn)]));
   const ctx = process.env.EMPLEATECH_FUENTES_FALSAS === "1" ? contextoFalso(ahora) : contextoReal(ahora);
   // Sin países declarados se busca con el de tu CV: traer vacantes que piden vivir en otro país solo llena la lista.
   const paraPuntuar = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
@@ -290,8 +293,8 @@ export async function buscarAhora(ahora = new Date()): Promise<ResultadoBusqueda
     ctx,
     { ultimaConsulta: ultimas },
   );
-  const aprendizaje = await calcularAprendizaje(ahora);
+  const aprendizaje = await calcularAprendizaje(usuario, ahora);
   const puntuadas = ordenar(vacantes.map((v) => puntuar(v, cv.texto, paraPuntuar, ahora, ajustePorAprendizaje(aprendizaje, v))));
-  const nuevas = await guardarResultados(puntuadas, reporte, ahora, huellaPuntaje(cv, paraPuntuar, huellaAprendizaje(aprendizaje)));
+  const nuevas = await guardarResultados(usuario, puntuadas, reporte, ahora, huellaPuntaje(cv, paraPuntuar, huellaAprendizaje(aprendizaje)));
   return { reporte, encontradas: puntuadas.length, nuevas };
 }

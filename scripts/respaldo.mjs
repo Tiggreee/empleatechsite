@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { CONTENEDOR, carpetaDatos, cargarEntornoLocal, contenedorCorriendo, correr, correrPg, datosDeConexion, herramientaPg, urlDeBase } from "./entorno.mjs";
+import { CONTENEDOR, RAIZ, carpetaDatos, cargarEntornoLocal, contenedorCorriendo, correr, correrPg, datosDeConexion, herramientaPg, urlDeBase } from "./entorno.mjs";
 
 const PREFIJO = "empleatech-";
 const EXTENSION = ".dump";
@@ -175,6 +175,8 @@ export async function restaurar(cual) {
     { entrada: ruta },
   );
   if (codigo !== 0) throw new Error(`No se pudo restaurar (tu base quedó como estaba): ${errores || `código ${codigo}`}`);
+  // El respaldo no guarda permisos: sin esto la app no podría leer las tablas recién restauradas.
+  psql(fs.readFileSync(path.join(RAIZ, "db", "permisos.sql"), "utf8"), datosDeConexion(urlDeBase()).base);
   return { ruta, previo: previo.ruta };
 }
 

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { ok, respuestaError } from "@/server/api";
 import { olvidarIntentosViejos } from "@/server/intentos";
 import { buscarAhora } from "@/server/vacantes";
+import { APP_PROFILE_ID } from "@/config/app";
+import { invitadosConCuenta } from "@/server/cuenta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,9 +23,22 @@ function autorizado(request: Request): boolean {
 export async function GET(request: Request) {
   if (!autorizado(request)) return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   try {
-    const r = await buscarAhora();
     await olvidarIntentosViejos();
-    return ok({ nuevas: r.nuevas, fuentes: r.reporte.map((f) => ({ fuente: f.fuente, estado: f.estado, aceptadas: f.aceptadas })) });
+    const inicio = Date.now();
+    const r = await buscarAhora(APP_PROFILE_ID).catch((error: unknown) => error as Error);
+    // Las demás cuentas, mientras quede tiempo; el fallo de una no detiene al resto.
+    let invitados = 0;
+    for (const usuario of await invitadosConCuenta()) {
+      if (Date.now() - inicio > 40_000) break;
+      try {
+        await buscarAhora(usuario);
+        invitados++;
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    if (r instanceof Error) throw r;
+    return ok({ nuevas: r.nuevas, invitados, fuentes: r.reporte.map((f) => ({ fuente: f.fuente, estado: f.estado, aceptadas: f.aceptadas })) });
   } catch (error) {
     return respuestaError(error);
   }

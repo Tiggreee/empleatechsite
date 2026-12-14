@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: `Qué datos usa ${APP_NAME} y su extensión de Chrome, dónde se guardan y con quién se comparten (con nadie).`,
 };
 
-const ACTUALIZADA = "1 de octubre de 2026";
+const ACTUALIZADA = "14 de diciembre de 2026";
 
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -34,6 +34,10 @@ export default function PrivacidadPage() {
           <li>Tus respuestas para formularios (país, modalidad, salario esperado, idiomas, permiso de trabajo) y las que aprende cuando contestas preguntas nuevas.</li>
           <li>Las vacantes encontradas, tus postulaciones y su seguimiento.</li>
           <li>Tu acceso: la contraseña se guarda solo como huella (hash); el secreto de la verificación en dos pasos, cifrado.</li>
+          <li>
+            Si el acceso es con Google: el correo de la cuenta y el identificador que Google le asigna. No se reciben la contraseña ni se accede al correo, los
+            contactos o los archivos de esa cuenta.
+          </li>
         </ul>
         <p>
           Se guardan en la base de datos de tu {APP_NAME} (PostgreSQL en Neon) y la app corre en Vercel. Las cookies son solo las de tu sesión; no hay cookies de
@@ -102,7 +106,7 @@ export default function PrivacidadPage() {
 
       <Seccion titulo="Con quién se comparten">
         <p>
-          Con nadie. Los únicos servicios que los alojan son la base de datos (Neon) y el hospedaje (Vercel), que los guardan y los sirven para {APP_NAME} y no
+          Con nadie. Quien entra con Google se autentica en Google, que confirma la identidad. Los únicos servicios que los alojan son la base de datos (Neon) y el hospedaje (Vercel), que los guardan y los sirven para {APP_NAME} y no
           los usan para nada más. Los datos de una postulación llegan a una empresa solo cuando se envía su formulario, por ti o por el envío que tú aprobaste o activaste.
         </p>
       </Seccion>

@@ -8,6 +8,7 @@ import {
   desactivarTotp,
   guardarTotpPendiente,
   leerCuenta,
+  renovarSelloInvitado,
   reemplazarCodigosRespaldo,
   renovarSello,
   type Cuenta,
@@ -15,15 +16,26 @@ import {
 import { comprobarSegundoFactor, conSesion, palabrasDelSitio, sesionVigente, sinCache } from "@/server/dosPasos";
 import { CLAVE_CODIGOS, apartarOBloquear as apartar, ipDeCliente, limpiarIntentos } from "@/server/intentos";
 import { accesoConContrasena, secretoDeSesion } from "@/server/sesion";
+import { usuarioDeLaPeticion } from "@/server/usuario";
+import { APP_PROFILE_ID } from "@/config/app";
 import { cifrar, descifrar, huellaRespaldo, nuevoSecretoTotp, nuevosCodigosRespaldo, secretoLegible, uriTotp, verificarTotp } from "@/server/totp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** El id de quien entró con Google, o null si es el dueño. */
+async function invitado(request: Request): Promise<string | null> {
+  if (!accesoConContrasena()) return null;
+  const usuario = await usuarioDeLaPeticion(request);
+  return usuario === APP_PROFILE_ID ? null : usuario;
+}
+
 /** Tu sesión y tu cuenta, o error. El proxy ya filtró, pero aquí se vuelve a revisar: es la puerta de lo delicado. */
 async function cuentaConSesion(request: Request): Promise<Cuenta> {
   if (!accesoConContrasena()) throw new ErrorHttp(404, "En tu computadora no hace falta: solo ella puede abrir EmpleaTech.");
   if (!(await sesionVigente(request))) throw new ErrorHttp(401, "Inicia sesión.");
+  // La contraseña y la verificación en dos pasos son del dueño: nadie invitado llega a ellas.
+  if (await invitado(request)) throw new ErrorHttp(403, "Tu acceso es con Google: su seguridad se administra en tu cuenta de Google.");
   const cuenta = await leerCuenta();
   if (!cuenta) throw new ErrorHttp(409, "Primero crea tu contraseña.");
   return cuenta;
@@ -31,6 +43,7 @@ async function cuentaConSesion(request: Request): Promise<Cuenta> {
 
 export async function GET(request: Request) {
   try {
+    if (await invitado(request)) return sinCache({ invitado: true, dosPasos: false, codigosRestantes: 0 });
     const cuenta = await cuentaConSesion(request);
     return sinCache({ dosPasos: cuenta.totpActivo, codigosRestantes: cuenta.codigosRespaldo.length });
   } catch (error) {
@@ -40,8 +53,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const cuenta = await cuentaConSesion(request);
     const body = await leerJson(request, 5_000);
+    const id = await invitado(request);
+    if (id && body.accion === "cerrar-sesiones") return conSesion({ ok: true }, await renovarSelloInvitado(id));
+    const cuenta = await cuentaConSesion(request);
     const ip = `ip:${ipDeCliente(request.headers)}`;
     const texto = (v: unknown) => (typeof v === "string" ? v : "");
 

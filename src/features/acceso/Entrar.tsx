@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { borrarEstadoLocal } from "@/storage/almacenes";
 import { evaluarContrasena } from "@/core/acceso/fuerza";
 import { rutaDeRegreso } from "@/core/acceso/regreso";
 import { pedir } from "@/features/vacantes/cliente";
@@ -13,7 +14,14 @@ interface EstadoAcceso {
   sesion: boolean;
   /** Ya escribiste bien tu contraseña; falta el código de tu app (dura 5 minutos). */
   segundoPaso: boolean;
+  /** Las personas invitadas entran con Google. */
+  google?: boolean;
 }
+
+const ERRORES: Record<string, string> = {
+  google: "No pudimos entrar con Google. Intenta otra vez.",
+  cupo: "Por ahora no hay lugar para cuentas nuevas.",
+};
 
 /** Solo rutas internas: un enlace «/entrar?volver=…» no te saca de EmpleaTech (ver core/acceso/regreso). */
 function destino(): string {
@@ -34,7 +42,12 @@ export default function Entrar() {
     pedir<EstadoAcceso>("/api/acceso")
       .then((e) => {
         if (!e.requerido || e.sesion) window.location.replace(destino());
-        else setEstado(e);
+        else {
+          setEstado(e);
+          // Sin sesión no se conserva la copia local: la siguiente cuenta que entre en este navegador no la hereda.
+          if (e.requerido) borrarEstadoLocal();
+          setError(ERRORES[new URLSearchParams(window.location.search).get("error") ?? ""] ?? null);
+        }
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "No pudimos revisar tu acceso."));
   }, []);
@@ -152,6 +165,14 @@ export default function Entrar() {
               {enviando ? "Entrando…" : crear ? "Crear y entrar" : "Entrar"}
             </Boton>
           </form>
+        )}
+        {estado?.google && estado.configurado && !paso2 && (
+          <div className="mt-6 border-t border-linea pt-4">
+            <p className="mb-3 text-sm text-tenue">¿Primera vez o ya tienes cuenta? Entra con Google.</p>
+            <a className="boton boton-sec" href={`/api/acceso/google?volver=${encodeURIComponent(destino())}`}>
+              Entrar con Google
+            </a>
+          </div>
         )}
         {error && (
           <Aviso tono="riesgo" className="mt-4">

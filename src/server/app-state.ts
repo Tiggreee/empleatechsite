@@ -1,12 +1,12 @@
 ﻿import type { PoolClient } from "pg";
-import { APP_PROFILE_ID, APP_PROFILE_NAME } from "@/config/app";
+import { APP_PROFILE_NAME } from "@/config/app";
 import { sanitizarResumen } from "@/core/analisis/resumen";
 import type { CambiosEstado } from "@/core/estado/cambios";
 import { MAX_CVS, sanitizarPerfil, type EstadoPerfil, type PerfilCv } from "@/core/perfil/perfil";
 import { detectarAlertas } from "@/core/radar/radar";
 import { analizarOferta, sanitizar, type Postulacion } from "@/core/seguimiento/seguimiento";
 import { ErrorHttp } from "./api";
-import { getPool, withTransaction } from "./db";
+import { comoUsuario } from "./db";
 
 export interface EstadoPersistido {
   perfil: EstadoPerfil;
@@ -24,19 +24,18 @@ function resumenSeguro(valor: unknown) {
   return resumen;
 }
 
-async function guardarCv(client: PoolClient, cv: PerfilCv) {
+async function guardarCv(client: PoolClient, usuario: string, cv: PerfilCv) {
   await client.query(
     `
       insert into cvs (id, profile_id, nombre, texto, actualizado_en, estructurado_json, estructurado_editado, created_at, updated_at)
       values ($1, $2, $3, $4, $5::timestamptz, $6::jsonb, $7, now(), now())
-      on conflict (id) do update set
+      on conflict (profile_id, id) do update set
         nombre = excluded.nombre, texto = excluded.texto, actualizado_en = excluded.actualizado_en,
         estructurado_json = excluded.estructurado_json, estructurado_editado = excluded.estructurado_editado, updated_at = now()
-      where cvs.profile_id = excluded.profile_id
     `,
     [
       cv.id,
-      APP_PROFILE_ID,
+      usuario,
       cv.nombre,
       cv.texto,
       isoSeguro(cv.actualizadoEn),
@@ -47,21 +46,21 @@ async function guardarCv(client: PoolClient, cv: PerfilCv) {
 }
 
 /** El CV activo que pediste si existe; si no (o si lo borraste), el primero que quede. */
-async function fijarCvActivo(client: PoolClient, cvs: string[], pedido: string | null | undefined) {
-  const { rows } = await client.query<{ active_cv_id: string | null }>(`select active_cv_id from profiles where id = $1`, [APP_PROFILE_ID]);
+async function fijarCvActivo(client: PoolClient, usuario: string, cvs: string[], pedido: string | null | undefined) {
+  const { rows } = await client.query<{ active_cv_id: string | null }>(`select active_cv_id from profiles where id = $1`, [usuario]);
   const deseado = pedido !== undefined ? pedido : (rows[0]?.active_cv_id ?? null);
   const activo = deseado && cvs.includes(deseado) ? deseado : (cvs[0] ?? null);
-  await client.query(`update profiles set active_cv_id = $2, updated_at = now() where id = $1 and active_cv_id is distinct from $2`, [APP_PROFILE_ID, activo]);
+  await client.query(`update profiles set active_cv_id = $2, updated_at = now() where id = $1 and active_cv_id is distinct from $2`, [usuario, activo]);
 }
 
 /** Quita postulaciones con su oferta y su análisis (las alertas del radar se van en cascada). */
-async function borrarPostulaciones(client: PoolClient, ids: string[]) {
+async function borrarPostulaciones(client: PoolClient, usuario: string, ids: string[]) {
   if (!ids.length) return;
-  await client.query(`delete from tracker_entries where profile_id = $1 and id = any($2::text[])`, [APP_PROFILE_ID, ids]);
-  await client.query(`delete from job_postings where profile_id = $1 and id = any($2::text[])`, [APP_PROFILE_ID, ids]);
+  await client.query(`delete from tracker_entries where profile_id = $1 and id = any($2::text[])`, [usuario, ids]);
+  await client.query(`delete from job_postings where profile_id = $1 and id = any($2::text[])`, [usuario, ids]);
 }
 
-async function insertarPostulacion(client: PoolClient, postulacion: Postulacion, cvMap: Map<string, string>) {
+async function insertarPostulacion(client: PoolClient, usuario: string, postulacion: Postulacion, cvMap: Map<string, string>) {
   let jobPostingId: string | null = null;
   let analysisResultId: string | null = null;
 
@@ -86,7 +85,7 @@ async function insertarPostulacion(client: PoolClient, postulacion: Postulacion,
       `,
       [
         jobPostingId,
-        APP_PROFILE_ID,
+        usuario,
         snapshot.cvId ?? null,
         postulacion.empresa,
         postulacion.puesto,
@@ -109,7 +108,7 @@ async function insertarPostulacion(client: PoolClient, postulacion: Postulacion,
       `,
       [
         analysisResultId,
-        APP_PROFILE_ID,
+        usuario,
         jobPostingId,
         snapshot.cvId ?? null,
         JSON.stringify(snapshot.resumen),
@@ -121,10 +120,10 @@ async function insertarPostulacion(client: PoolClient, postulacion: Postulacion,
     for (const alerta of radar.alertas) {
       await client.query(
         `
-          insert into radar_flags (analysis_result_id, flag_key, severidad, titulo, detalle, evidencia)
-          values ($1, $2, $3, $4, $5, $6)
+          insert into radar_flags (profile_id, analysis_result_id, flag_key, severidad, titulo, detalle, evidencia)
+          values ($1, $2, $3, $4, $5, $6, $7)
         `,
-        [analysisResultId, alerta.id, alerta.severidad, alerta.titulo, alerta.detalle, alerta.evidencia ?? null],
+        [usuario, analysisResultId, alerta.id, alerta.severidad, alerta.titulo, alerta.detalle, alerta.evidencia ?? null],
       );
     }
   }
@@ -141,7 +140,7 @@ async function insertarPostulacion(client: PoolClient, postulacion: Postulacion,
     `,
     [
       postulacion.id,
-      APP_PROFILE_ID,
+      usuario,
       jobPostingId,
       analysisResultId,
       postulacion.empresa,
@@ -160,22 +159,26 @@ async function insertarPostulacion(client: PoolClient, postulacion: Postulacion,
   );
 }
 
-export async function loadState(): Promise<EstadoPersistido> {
-  const pool = getPool();
-  const profileResult = await pool.query(
+export async function loadState(usuario: string): Promise<EstadoPersistido> {
+  const { profileResult, cvsResult, trackerResult } = await comoUsuario(usuario, (client) => leerFilas(client, usuario));
+  return armarEstado(profileResult.rows, cvsResult.rows, trackerResult.rows);
+}
+
+async function leerFilas(client: PoolClient, usuario: string) {
+  const profileResult = await client.query(
     `select active_cv_id, respuestas_json from profiles where id = $1 limit 1`,
-    [APP_PROFILE_ID],
+    [usuario],
   );
-  const cvsResult = await pool.query(
+  const cvsResult = await client.query(
     `
       select id, nombre, texto, actualizado_en, estructurado_json, estructurado_editado
       from cvs
       where profile_id = $1
       order by created_at asc, nombre asc
     `,
-    [APP_PROFILE_ID],
+    [usuario],
   );
-  const trackerResult = await pool.query(
+  const trackerResult = await client.query(
     `
       select
         te.id,
@@ -195,18 +198,23 @@ export async function loadState(): Promise<EstadoPersistido> {
         jp.cv_id,
         ar.summary_json
       from tracker_entries te
-      left join job_postings jp on jp.id = te.job_posting_id
-      left join analysis_results ar on ar.id = te.analysis_result_id
+      left join job_postings jp on jp.profile_id = te.profile_id and jp.id = te.job_posting_id
+      left join analysis_results ar on ar.profile_id = te.profile_id and ar.id = te.analysis_result_id
       where te.profile_id = $1
       order by te.creada_en desc
     `,
-    [APP_PROFILE_ID],
+    [usuario],
   );
 
+  return { profileResult, cvsResult, trackerResult };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- filas de pg sin tipar, como las devuelve query()
+function armarEstado(perfiles: any[], cvs: any[], tracker: any[]): EstadoPersistido {
   const perfil = sanitizarPerfil({
-    activoId: profileResult.rows[0]?.active_cv_id ?? null,
-    respuestas: profileResult.rows[0]?.respuestas_json,
-    cvs: cvsResult.rows.map((row) => ({
+    activoId: perfiles[0]?.active_cv_id ?? null,
+    respuestas: perfiles[0]?.respuestas_json,
+    cvs: cvs.map((row) => ({
       id: row.id,
       nombre: row.nombre,
       texto: row.texto,
@@ -217,7 +225,7 @@ export async function loadState(): Promise<EstadoPersistido> {
   });
 
   const postulaciones = sanitizar(
-    trackerResult.rows.map((row) => ({
+    tracker.map((row) => ({
       id: row.id,
       empresa: row.empresa,
       puesto: row.puesto,
@@ -244,39 +252,39 @@ export async function loadState(): Promise<EstadoPersistido> {
  * Escribe solo lo que cambió (ver core/estado/cambios), renglón por renglón: lo que no viene en los cambios queda tal
  * cual. Así dos escritores (esta pestaña, otra pestaña, la extensión) no se pisan: el último no borra lo del otro.
  */
-export async function aplicarCambios(cambios: CambiosEstado): Promise<EstadoPersistido> {
-  await withTransaction(async (client) => {
+export async function aplicarCambios(usuario: string, cambios: CambiosEstado): Promise<EstadoPersistido> {
+  await comoUsuario(usuario, async (client) => {
     await client.query(
       `insert into profiles (id, display_name, respuestas_json, created_at, updated_at) values ($1, $2, '{}'::jsonb, now(), now()) on conflict (id) do nothing`,
-      [APP_PROFILE_ID, APP_PROFILE_NAME],
+      [usuario, APP_PROFILE_NAME],
     );
     if (cambios.respuestas) {
-      await client.query(`update profiles set respuestas_json = $2::jsonb, updated_at = now() where id = $1`, [APP_PROFILE_ID, JSON.stringify(cambios.respuestas)]);
+      await client.query(`update profiles set respuestas_json = $2::jsonb, updated_at = now() where id = $1`, [usuario, JSON.stringify(cambios.respuestas)]);
     }
 
-    for (const cv of cambios.cvs?.guardar ?? []) await guardarCv(client, cv);
-    if (cambios.cvs?.borrar.length) await client.query(`delete from cvs where profile_id = $1 and id = any($2::text[])`, [APP_PROFILE_ID, cambios.cvs.borrar]);
+    for (const cv of cambios.cvs?.guardar ?? []) await guardarCv(client, usuario, cv);
+    if (cambios.cvs?.borrar.length) await client.query(`delete from cvs where profile_id = $1 and id = any($2::text[])`, [usuario, cambios.cvs.borrar]);
     const { rows: cvs } = await client.query<{ id: string; texto: string }>(
       `select id, texto from cvs where profile_id = $1 order by created_at asc, nombre asc`,
-      [APP_PROFILE_ID],
+      [usuario],
     );
     if (cvs.length > MAX_CVS) throw new ErrorHttp(400, `Puedes guardar hasta ${MAX_CVS} CVs. Borra uno antes de agregar otro.`);
-    await fijarCvActivo(client, cvs.map((cv) => cv.id), cambios.activoId);
+    await fijarCvActivo(client, usuario, cvs.map((cv) => cv.id), cambios.activoId);
 
     const postulaciones = cambios.postulaciones;
     if (postulaciones) {
       // Modificar = reemplazar ese renglón (con su oferta y su análisis); las demás postulaciones no se tocan.
-      await borrarPostulaciones(client, [...postulaciones.borrar, ...postulaciones.guardar.map((p) => p.id)]);
+      await borrarPostulaciones(client, usuario, [...postulaciones.borrar, ...postulaciones.guardar.map((p) => p.id)]);
       const cvMap = new Map(cvs.map((cv) => [cv.id, cv.texto]));
-      for (const postulacion of postulaciones.guardar) await insertarPostulacion(client, postulacion, cvMap);
+      for (const postulacion of postulaciones.guardar) await insertarPostulacion(client, usuario, postulacion, cvMap);
     }
   });
-  return loadState();
+  return loadState(usuario);
 }
 
-export async function clearState(): Promise<void> {
-  await withTransaction(async (client) => {
-    await client.query(`delete from profiles where id = $1`, [APP_PROFILE_ID]);
+export async function clearState(usuario: string): Promise<void> {
+  await comoUsuario(usuario, async (client) => {
+    await client.query(`delete from profiles where id = $1`, [usuario]);
   });
 }
 

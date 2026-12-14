@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { evaluarContrasena } from "@/core/acceso/fuerza";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
 import { hashear, verificar } from "@/server/contrasena";
+import { clienteGoogle } from "@/server/google";
 import { crearCuenta, leerCuenta } from "@/server/cuenta";
 import { comprobarSegundoFactor, conPaso2, conSesion, palabrasDelSitio, sesionVigente, sinCache, sinSesion } from "@/server/dosPasos";
 import { CLAVE_CODIGOS, apartarOBloquear as apartar, ipDeCliente, limpiarIntentos } from "@/server/intentos";
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   try {
     if (!accesoConContrasena()) return sinCache({ requerido: false, configurado: true, sesion: true, segundoPaso: false });
     const [cuenta, sesion, paso2] = await Promise.all([leerCuenta(), sesionVigente(request), sesionVigente(request, "paso2")]);
-    return sinCache({ requerido: true, configurado: !!cuenta, sesion: !!sesion, segundoPaso: !sesion && !!paso2 });
+    return sinCache({ requerido: true, configurado: !!cuenta, sesion: !!sesion, segundoPaso: !sesion && !!paso2, google: !!clienteGoogle() });
   } catch (error) {
     return respuestaError(error);
   }
