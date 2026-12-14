@@ -1,7 +1,9 @@
 ﻿"use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cambiosEntre, hayCambios, type CambiosEstado, type EstadoApp } from "@/core/estado/cambios";
+import { esPaginaDePresentacion } from "@/config/rutas";
 import { PERFIL_VACIO, sanitizarPerfil } from "@/core/perfil/perfil";
 import { sanitizar, type Postulacion } from "@/core/seguimiento/seguimiento";
 import { borrarEstadoLocal, guardarEstadoLocal, leerEstadoLocal } from "./almacenes";
@@ -76,6 +78,8 @@ export function DatosProvider({ children }: { children: ReactNode }) {
   const [sesionVencida, setSesionVencida] = useState(false);
   // Lo último que dijo el servidor: guardar compara contra esto y manda solo la diferencia.
   const base = useRef<EstadoApp>(normalizar(null));
+  // En las páginas de presentación no se piden datos: quien las visita puede no tener sesión.
+  const presentacion = esPaginaDePresentacion(usePathname());
 
   const aplicarEstado = useCallback((estado: EstadoApp) => {
     base.current = estado;
@@ -129,6 +133,7 @@ export function DatosProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (presentacion) return;
     let activo = true;
 
     void (async () => {
@@ -160,16 +165,16 @@ export function DatosProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false;
     };
-  }, [aplicarEstado, fallo]);
+  }, [aplicarEstado, fallo, presentacion]);
 
   // Al volver a esta pestaña (por ejemplo, después de postular con la extensión) se ve lo último del servidor.
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === "visible" && !cargando) void recargar().catch(() => undefined);
+      if (document.visibilityState === "visible" && !cargando && !presentacion) void recargar().catch(() => undefined);
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [cargando, recargar]);
+  }, [cargando, presentacion, recargar]);
 
   const valor = useMemo<ContextoDatos>(() => ({
     perfil,

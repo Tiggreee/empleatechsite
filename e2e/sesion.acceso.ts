@@ -46,6 +46,21 @@ test("sin sesión no se ve nada: las páginas mandan a entrar y las APIs respond
   expect((await request.get(`/api/autollenado?url=${encodeURIComponent(FORMULARIO)}`, { headers: { "x-empleatech": "extension" } })).status()).toBe(401);
 });
 
+test("sin sesión la raíz presenta la app, sin menú privado ni errores en la consola", async ({ page }) => {
+  const errores: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") errores.push(m.text());
+  });
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/conoce$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Más resultados.");
+  await expect(page.getByRole("link", { name: "Mi CV" })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  expect(errores).toEqual([]);
+  await page.getByRole("link", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/entrar\?volver=%2Fpanel$/);
+});
+
 test("la primera vez pide el código de acceso y una contraseña fuerte; con eso creas tu cuenta y entras", async ({ page }) => {
   await page.goto("/entrar?volver=/perfil");
   await page.getByLabel("Código de acceso").fill("codigo-que-no-es");

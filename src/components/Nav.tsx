@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { APP_NAME } from "@/config/app";
+import { esPaginaDePresentacion } from "@/config/rutas";
 import { borrarEstadoLocal } from "@/storage/almacenes";
 import { cx } from "@/ui/ui";
 
@@ -92,6 +93,22 @@ export default function Nav({ conSesion = false }: { conSesion?: boolean }) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   if (ruta === "/entrar") return null;
+  // En internet, las páginas de presentación no enseñan el menú privado.
+  if (conSesion && esPaginaDePresentacion(ruta)) {
+    return (
+      <header className="border-b-[3px] border-texto">
+        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3" aria-label="Principal">
+          <Link href="/conoce" className="flex shrink-0 items-center gap-2 text-lg font-black uppercase tracking-[-0.04em] lg:text-xl">
+            <Logo />
+            <span>{APP_NAME}</span>
+          </Link>
+          <Link href="/panel" prefetch={false} className="boton boton-sec">
+            Entrar
+          </Link>
+        </nav>
+      </header>
+    );
+  }
   const actual = SECCIONES.find((s) => deLaSeccion(s, ruta));
   const pestanas = (actual?.pestanas ?? []).filter((p) => conSesion || !p.conSesion);
 

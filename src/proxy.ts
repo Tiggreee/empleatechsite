@@ -54,6 +54,8 @@ export async function proxy(request: NextRequest) {
   }
 
   if (ruta.startsWith("/api/")) return json("Inicia sesión.", 401);
+  // Quien llega a la dirección sin cuenta ve qué es la app, no un formulario de contraseña.
+  if (ruta === "/") return NextResponse.redirect(new URL("/conoce", request.url));
   const destino = new URL("/entrar", request.url);
   destino.search = "";
   destino.searchParams.set("volver", `${ruta}${request.nextUrl.search}`);
