@@ -33,6 +33,9 @@ export interface SalarioVacante {
   periodo?: "hora" | "mes" | "año" | "proyecto";
 }
 
+/** Días que una vacante por revisar se sigue mostrando desde que se publicó. */
+export const DIAS_VIGENCIA = 30;
+
 /** Una vacante ya normalizada, sin importar de qué plataforma venga. */
 export interface Vacante {
   /** `${fuente}:${idExterno}`: estable entre búsquedas. */
