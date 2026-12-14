@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
 import { datosParaFormulario, descartarCerrada, guardarAprendidas, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
+import { usuarioDeLaPeticion } from "@/server/usuario";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
   try {
     const origen = verificar(request);
     const url = urlValida(new URL(request.url).searchParams.get("url"));
-    return responder(await datosParaFormulario(url), origen);
+    return responder(await datosParaFormulario(await usuarioDeLaPeticion(request, { extension: true }), url), origen);
   } catch (error) {
     return respuestaError(error);
   }
@@ -64,16 +65,17 @@ export async function POST(request: Request) {
   try {
     const origen = verificar(request);
     const body = await leerJson(request, 200_000);
+    const usuario = await usuarioDeLaPeticion(request, { extension: true });
     if (body.tipo === "enviada") {
       const titulo = typeof body.titulo === "string" ? body.titulo : "";
-      return responder(await registrarEnvio(urlValida(body.url), titulo), origen);
+      return responder(await registrarEnvio(usuario, urlValida(body.url), titulo), origen);
     }
-    if (body.tipo === "cerrada") return responder(await descartarCerrada(urlValida(body.url)), origen);
-    if (body.tipo === "aprendizaje") return responder({ guardadas: await guardarAprendidas(body.items) }, origen);
+    if (body.tipo === "cerrada") return responder(await descartarCerrada(usuario, urlValida(body.url)), origen);
+    if (body.tipo === "aprendizaje") return responder({ guardadas: await guardarAprendidas(usuario, body.items) }, origen);
     if (body.tipo === "propuesta") {
       const titulo = typeof body.titulo === "string" ? body.titulo : "";
       const texto = typeof body.texto === "string" ? body.texto.slice(0, 20_000) : "";
-      return responder(await propuestaParaProyecto(urlValida(body.url), titulo, texto), origen);
+      return responder(await propuestaParaProyecto(usuario, urlValida(body.url), titulo, texto), origen);
     }
     throw new ErrorHttp(400, "Tipo de evento desconocido.");
   } catch (error) {

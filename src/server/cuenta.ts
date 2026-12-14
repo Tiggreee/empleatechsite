@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
+import { APP_PROFILE_ID } from "@/config/app";
 import { getPool } from "./db";
+import { cupoDeCuentas } from "./cupo";
 
 /**
  * Tu cuenta cuando EmpleaTech vive en internet: una sola fila (una sola persona). Guarda el hash de la contraseña, el
@@ -103,11 +105,53 @@ export async function reemplazarCodigosRespaldo(huellas: string[]): Promise<void
 }
 
 /**
- * ¿El sello de este token sigue vigente? Se consulta en cada petición (una lectura por llave primaria): así cerrar
- * sesión en todos lados o cambiar la contraseña expulsa al instante en cualquier instancia.
+ * De quién es el sello de un token: del dueño (su fila en acceso) o de una cuenta de Google. null si ya no vale. Se
+ * consulta en cada petición: cerrar sesión en todos lados, cambiar la contraseña o borrar la cuenta expulsa al instante
+ * en cualquier instancia.
  */
-export async function selloVale(sello: string): Promise<boolean> {
-  const { rows } = await getPool().query(`select sello from acceso where id = 1`);
-  const actual = rows[0]?.sello as string | undefined;
-  return !!actual && actual === sello;
+export async function usuarioDeSello(sello: string): Promise<string | null> {
+  const dueno = await getPool().query(`select sello from acceso where id = 1`);
+  if (dueno.rows[0]?.sello === sello) return APP_PROFILE_ID;
+  const { rows } = await getPool().query(`select id from usuarios where sello = $1`, [sello]);
+  return (rows[0]?.id as string | undefined) ?? null;
+}
+
+export const selloVale = async (sello: string) => (await usuarioDeSello(sello)) !== null;
+
+/** Regreso o alta con Google. Devuelve el sello de la sesión, o null si es alguien nuevo y ya no hay lugar. */
+export async function entrarConGoogle(googleSub: string, correo: string, cupo = cupoDeCuentas()): Promise<string | null> {
+  const cliente = await getPool().connect();
+  try {
+    await cliente.query("begin");
+    // Una alta a la vez: dos registros simultáneos no pueden pasarse del cupo.
+    await cliente.query("select pg_advisory_xact_lock(hashtext('empleatech.usuarios'))");
+    let { rows } = await cliente.query(`update usuarios set correo = $2, ultimo_acceso = now() where google_sub = $1 returning sello`, [googleSub, correo]);
+    if (!rows.length) {
+      ({ rows } = await cliente.query(
+        `insert into usuarios (id, google_sub, correo, sello) select $1, $2, $3, $4 where (select count(*) from usuarios) < $5 returning sello`,
+        [`g-${randomBytes(12).toString("hex")}`, googleSub, correo, nuevoSello(), cupo],
+      ));
+    }
+    await cliente.query("commit");
+    return (rows[0]?.sello as string | undefined) ?? null;
+  } catch (error) {
+    await cliente.query("rollback");
+    throw error;
+  } finally {
+    cliente.release();
+  }
+}
+
+/** «Cerrar sesión en todos lados» para una cuenta de Google. */
+export async function renovarSelloInvitado(id: string): Promise<string> {
+  const sello = nuevoSello();
+  const { rowCount } = await getPool().query(`update usuarios set sello = $1 where id = $2`, [sello, id]);
+  if (!rowCount) throw new Error("No hay cuenta que actualizar.");
+  return sello;
+}
+
+/** Para la búsqueda diaria: las cuentas de Google, de la que entró más reciente a la que menos. */
+export async function invitadosConCuenta(): Promise<string[]> {
+  const { rows } = await getPool().query(`select id from usuarios order by ultimo_acceso desc`);
+  return rows.map((f) => f.id as string);
 }

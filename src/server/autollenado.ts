@@ -1,4 +1,3 @@
-import { APP_PROFILE_ID } from "@/config/app";
 import { perfilATexto, prepararDocumentos, type IdiomaDoc } from "@/core/documentos/aMedida";
 import { cvATexto } from "@/core/documentos/formato";
 import { detectarIdioma, prep } from "@/core/analisis/texto";
@@ -13,7 +12,7 @@ import { cvActivo, estructuradoDe } from "@/core/perfil/perfil";
 import { SELLO_ITEMS, analizarOferta, crear, marcarPostulada } from "@/core/seguimiento/seguimiento";
 import type { Vacante } from "@/core/vacantes/vacante";
 import { aplicarCambios, loadState } from "./app-state";
-import { getPool } from "./db";
+import { consulta } from "./db";
 import { cartaAPdf, cvAPdf } from "./pdf";
 import { ErrorVacantes } from "./vacantes";
 
@@ -47,15 +46,15 @@ function nombreArchivo(...partes: string[]): string {
   return `${base || "documento"}.pdf`;
 }
 
-async function vacantePorUrl(url: string): Promise<Vacante | undefined> {
+async function vacantePorUrl(usuario: string, url: string): Promise<Vacante | undefined> {
   const clave = claveDePostulacion(url);
   if (!clave) return undefined;
-  const { rows } = await getPool().query(`select datos_json from vacantes where profile_id = $1 order by actualizada_en desc limit 2000`, [APP_PROFILE_ID]);
+  const { rows } = await consulta(usuario, `select datos_json from vacantes where profile_id = $1 order by actualizada_en desc limit 2000`, [usuario]);
   return rows.map((r) => r.datos_json as Vacante).find((v) => clavesDeVacante(v).has(clave));
 }
 
-async function leerAprendidas(): Promise<Record<string, string>> {
-  const { rows } = await getPool().query(`select aprendidas_json from profiles where id = $1`, [APP_PROFILE_ID]);
+async function leerAprendidas(usuario: string): Promise<Record<string, string>> {
+  const { rows } = await consulta(usuario, `select aprendidas_json from profiles where id = $1`, [usuario]);
   const crudo = rows[0]?.aprendidas_json;
   if (!crudo || typeof crudo !== "object") return {};
   return Object.fromEntries(Object.entries(crudo as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
@@ -92,12 +91,12 @@ function datosDelPerfil(p: PerfilJson, extra: Pick<DatosAutollenado, "respuestas
 }
 
 /** Todo lo que la extensión necesita para llenar el formulario que está abierto. */
-export async function datosParaFormulario(url: string, ahora = new Date()): Promise<RespuestaAutollenado> {
-  const { perfil, postulaciones } = await loadState();
+export async function datosParaFormulario(usuario: string, url: string, ahora = new Date()): Promise<RespuestaAutollenado> {
+  const { perfil, postulaciones } = await loadState(usuario);
   const cv = cvActivo(perfil);
   if (!cv) throw new ErrorVacantes(409, "Primero sube tu CV en EmpleaTech.");
   const base = estructuradoDe(cv);
-  const [vacante, aprendidas] = await Promise.all([vacantePorUrl(url), leerAprendidas()]);
+  const [vacante, aprendidas] = await Promise.all([vacantePorUrl(usuario, url), leerAprendidas(usuario)]);
 
   let doc: PerfilJson = base;
   let idioma: IdiomaDoc = detectarIdioma(prep(perfilATexto(base)).folded) === "en" ? "en" : "es";
@@ -128,8 +127,8 @@ export async function datosParaFormulario(url: string, ahora = new Date()): Prom
  * Tú enviaste el formulario (la extensión vio la confirmación): queda en el tracker como postulada. Ese clic en
  * «Enviar» es el sello humano. Si ya estaba registrada, no se duplica.
  */
-export async function registrarEnvio(url: string, tituloPagina: string, ahora = new Date()): Promise<{ registrada: boolean; empresa: string; puesto: string }> {
-  const [{ perfil, postulaciones }, vacante] = await Promise.all([loadState(), vacantePorUrl(url)]);
+export async function registrarEnvio(usuario: string, url: string, tituloPagina: string, ahora = new Date()): Promise<{ registrada: boolean; empresa: string; puesto: string }> {
+  const [{ perfil, postulaciones }, vacante] = await Promise.all([loadState(usuario), vacantePorUrl(usuario, url)]);
   const clave = claveDePostulacion(url);
   // Fuera de tu búsqueda, el puesto y la empresa salen del título del formulario y de su dirección.
   const deducido = vacante ? undefined : puestoYEmpresa(url, tituloPagina);
@@ -149,15 +148,15 @@ export async function registrarEnvio(url: string, tituloPagina: string, ahora = 
   const oferta = vacante && cv ? analizarOferta(cv.texto, `${vacante.titulo}\n${vacante.descripcion}`, cv.id, ahora) : undefined;
   const nueva = marcarPostulada(crear([], { empresa, puesto, url: destino, oferta }, ahora, id), id, [...SELLO_ITEMS], ahora);
   // Solo esta postulación: lo que tengas abierto en otra pestaña no se toca.
-  await aplicarCambios({ postulaciones: { guardar: nueva, borrar: [] } });
-  if (vacante) await getPool().query(`update vacantes set estado = 'guardada', actualizada_en = now() where profile_id = $1 and id = $2`, [APP_PROFILE_ID, vacante.id]);
+  await aplicarCambios(usuario, { postulaciones: { guardar: nueva, borrar: [] } });
+  if (vacante) await consulta(usuario, `update vacantes set estado = 'guardada', actualizada_en = now() where profile_id = $1 and id = $2`, [usuario, vacante.id]);
   return { registrada: true, empresa, puesto };
 }
 
 /** La vacante ya no existe: sale de tu lista. */
-export async function descartarCerrada(url: string): Promise<{ descartada: boolean }> {
-  const vacante = await vacantePorUrl(url);
-  if (vacante) await getPool().query(`update vacantes set estado = 'descartada', actualizada_en = now() where profile_id = $1 and id = $2`, [APP_PROFILE_ID, vacante.id]);
+export async function descartarCerrada(usuario: string, url: string): Promise<{ descartada: boolean }> {
+  const vacante = await vacantePorUrl(usuario, url);
+  if (vacante) await consulta(usuario, `update vacantes set estado = 'descartada', actualizada_en = now() where profile_id = $1 and id = $2`, [usuario, vacante.id]);
   return { descartada: Boolean(vacante) };
 }
 
@@ -173,8 +172,8 @@ export interface PropuestaParaProyecto {
  * Propuesta para un proyecto freelance que tienes abierto. Si el proyecto llegó por tu búsqueda se usa su descripción
  * completa; si no (Workana, Upwork), lo que la extensión leyó de la página.
  */
-export async function propuestaParaProyecto(url: string, tituloPagina: string, textoPagina: string, ahora = new Date()): Promise<PropuestaParaProyecto> {
-  const [{ perfil }, vacante] = await Promise.all([loadState(), vacantePorUrl(url)]);
+export async function propuestaParaProyecto(usuario: string, url: string, tituloPagina: string, textoPagina: string, ahora = new Date()): Promise<PropuestaParaProyecto> {
+  const [{ perfil }, vacante] = await Promise.all([loadState(usuario), vacantePorUrl(usuario, url)]);
   const cv = cvActivo(perfil);
   if (!cv) throw new ErrorVacantes(409, "Primero sube tu CV en EmpleaTech.");
   const titulo = (vacante?.titulo ?? tituloPagina).trim().slice(0, 300);
@@ -185,7 +184,7 @@ export async function propuestaParaProyecto(url: string, tituloPagina: string, t
 }
 
 /** Guarda lo que respondiste a mano para reutilizarlo en el siguiente formulario. */
-export async function guardarAprendidas(items: unknown): Promise<number> {
+export async function guardarAprendidas(usuario: string, items: unknown): Promise<number> {
   if (!Array.isArray(items)) return 0;
   const nuevas: Record<string, string> = {};
   for (const it of items.slice(0, 100)) {
@@ -196,8 +195,8 @@ export async function guardarAprendidas(items: unknown): Promise<number> {
     if (clave.length >= 4 && valor) nuevas[clave] = valor;
   }
   if (!Object.keys(nuevas).length) return 0;
-  const todas = { ...(await leerAprendidas()), ...nuevas };
+  const todas = { ...(await leerAprendidas(usuario)), ...nuevas };
   const recortadas = Object.fromEntries(Object.entries(todas).slice(-MAX_APRENDIDAS));
-  await getPool().query(`update profiles set aprendidas_json = $2::jsonb, updated_at = now() where id = $1`, [APP_PROFILE_ID, JSON.stringify(recortadas)]);
+  await consulta(usuario, `update profiles set aprendidas_json = $2::jsonb, updated_at = now() where id = $1`, [usuario, JSON.stringify(recortadas)]);
   return Object.keys(nuevas).length;
 }

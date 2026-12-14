@@ -1,9 +1,8 @@
-import { APP_PROFILE_ID } from "@/config/app";
 import { aprender, registrosDe, type Aprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { INFO_FUENTES } from "@/core/vacantes/fuentes";
 import type { FuenteId, Vacante } from "@/core/vacantes/vacante";
 import { loadState } from "./app-state";
-import { getPool } from "./db";
+import { consulta } from "./db";
 
 export interface SaltadasPorFuente {
   fuente: string;
@@ -18,10 +17,10 @@ export interface Resultados extends Aprendizaje {
 }
 
 /** Lo aprendido de tus postulaciones enviadas, cruzadas con las vacantes de donde salieron. */
-export async function calcularAprendizaje(ahora = new Date()): Promise<Resultados> {
+export async function calcularAprendizaje(usuario: string, ahora = new Date()): Promise<Resultados> {
   const [{ perfil, postulaciones }, filas] = await Promise.all([
-    loadState(),
-    getPool().query(`select datos_json, estado, fuente from vacantes where profile_id = $1`, [APP_PROFILE_ID]),
+    loadState(usuario),
+    consulta(usuario, `select datos_json, estado, fuente from vacantes where profile_id = $1`, [usuario]),
   ]);
   const vacantes = filas.rows.map((r) => r.datos_json as Vacante);
   const nombresCv = Object.fromEntries(perfil.cvs.map((c) => [c.id, c.nombre]));

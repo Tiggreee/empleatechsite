@@ -52,6 +52,9 @@ async function main() {
       console.log(`applied ${filename}`);
     }
 
+    // Rol y permisos del aislamiento por usuario: repetible, por eso va fuera de las migraciones.
+    await client.query(await fs.readFile(path.join(root, "db", "permisos.sql"), "utf8"));
+
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");

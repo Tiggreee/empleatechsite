@@ -10,6 +10,8 @@ import Qr from "./Qr";
 interface Estado {
   dosPasos: boolean;
   codigosRestantes: number;
+  /** Entró con Google: no tiene contraseña ni códigos aquí. */
+  invitado?: boolean;
 }
 
 const mensaje = (e: unknown, otro: string) => (e instanceof Error ? e.message : otro);
@@ -367,6 +369,14 @@ export default function Seguridad() {
 
   if (error) return <Aviso tono="riesgo">{error}</Aviso>;
   if (!estado) return <p className="text-sm text-tenue">Cargando…</p>;
+  if (estado.invitado) {
+    return (
+      <>
+        <Aviso tono="ok">Entras con Google: la contraseña y la verificación en dos pasos se administran en tu cuenta de Google.</Aviso>
+        <CerrarSesiones />
+      </>
+    );
+  }
   return (
     <>
       <DosPasos estado={estado} recargar={recargar} />
