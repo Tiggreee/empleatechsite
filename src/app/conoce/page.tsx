@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: `${APP_NAME}: asistente personal de búsqueda de empleo. Qué hace, cómo se ve y dónde está el código.`,
 };
 
-const TIENDA = "https://chromewebstore.google.com/detail/empleatech/fjcefaaghfinahdpehdlpdfdcdomhnmn";
+const TIENDA = "https://chromewebstore.google.com/detail/empleatech/lieobaefblcocglmfcgnjlljifnmaclb";
 const CODIGO = "https://github.com/Tiggreee/empleatechsite";
 
 const CAPTURAS = [
