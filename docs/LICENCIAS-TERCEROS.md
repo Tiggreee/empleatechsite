@@ -50,7 +50,7 @@ Inventario de dependencias y recursos de terceros de EmpleaTech. Fecha de revisi
 | Logotipo de EmpleaTech (SVG en código) | `src/components/Nav.tsx`, `src/app/icon.tsx`, `src/app/opengraph-image.tsx` | Propio (dibujado en código) según historial | Titular: Victor Salgado. Sin indicio de terceros. |
 | Íconos de la extensión (16/32/48/128 px) | `extension/iconos/*.png` | Generados por `scripts/tienda.mjs` desde el logotipo propio | Propios. |
 | Capturas y marquesina de la tienda | `extension/tienda/*.png` | Generadas por `e2e/capturas.tienda.ts` y `scripts/tienda.mjs` | Propias. RIESGO a verificar: que las capturas no muestren marcas, logotipos o datos reales de terceros (p. ej. portales de empleo) ni datos personales. |
-| `src/app/favicon.ico` | repositorio | Origen no documentado | Sin licencia identificada. Probable derivado del logotipo propio; [COMPLETAR: confirmar que es propio]. |
+| `src/app/favicon.ico` | repositorio | Origen no documentado | Sin licencia identificada. Probable derivado del logotipo propio (confirmación del titular pendiente en docs/PREGUNTAS-ABOGADO.md). |
 | PDFs / otras imágenes | — | No hay en el repositorio (los PDF se generan con `pdf-lib` en tiempo de ejecución) | — |
 | Nombres de plataformas de vacantes (Greenhouse, Lever, Ashby, Braintrust) | `extension/manifest.json`, textos | Solo mención de nombre, sin logotipos | Marcas de sus titulares; uso nominativo. [REVISAR CON ABOGADO] si se añaden logotipos o se sugiere afiliación. |
 

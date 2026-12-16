@@ -17,7 +17,7 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
   );
 }
 
-/** Términos del servicio públicos. Se leen sin iniciar sesión. Lo marcado [REVISAR CON ABOGADO] depende de criterio legal. */
+/** Términos del servicio públicos. Se leen sin iniciar sesión.  */
 export default function TerminosPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
@@ -29,13 +29,13 @@ export default function TerminosPage() {
         <a href="/privacidad" className="text-texto underline underline-offset-4">
           aviso de privacidad
         </a>
-        . Este texto es un borrador pendiente de revisión jurídica [REVISAR CON ABOGADO].
+        .
       </p>
 
       <Seccion titulo="Quién ofrece el servicio">
         <p>
-          Prestador: [COMPLETAR: nombre completo o razón social de quien opera {APP_NAME}]. Domicilio: [COMPLETAR: domicilio] [REVISAR CON ABOGADO]. Contacto:
-          [COMPLETAR: correo de contacto].
+          Prestador: Victor Manuel Salgado Luna, persona física. Domicilio: Morelia, Michoacán, México. Contacto:
+          tiggreee@vmdev.lat.
         </p>
       </Seccion>
 
@@ -75,7 +75,7 @@ export default function TerminosPage() {
             Se accede con una cuenta de Google. {APP_NAME} no recibe la contraseña de Google. Solo la cuenta del operador puede tener contraseña propia con
             verificación en dos pasos.
           </li>
-          <li>Debes ser mayor de edad y tener capacidad legal para obligarte [REVISAR CON ABOGADO: edad mínima aplicable].</li>
+          <li>Debes ser mayor de edad y tener capacidad legal para obligarte.</li>
           <li>
             Eres responsable de la actividad de tu cuenta, de tu navegador y de la extensión conectada. Cerrar sesión en todos lados desconecta la extensión. Avísanos si
             sospechas un uso no autorizado.
@@ -101,10 +101,9 @@ export default function TerminosPage() {
 
       <Seccion titulo="Propiedad intelectual">
         <p>
-          El software, el diseño, los textos y las marcas de {APP_NAME}, y la extensión, son propiedad de su titular [COMPLETAR: titular, conforme al archivo LICENSE:
-          Victor Salgado] y se reservan todos los derechos. Se te concede una licencia personal, limitada, revocable, no exclusiva e intransferible para usar el servicio y
+          El software, el diseño, los textos y las marcas de {APP_NAME}, y la extensión, son propiedad de su titular Victor Manuel Salgado Luna y se reservan todos los derechos. Se te concede una licencia personal, limitada, revocable, no exclusiva e intransferible para usar el servicio y
           la extensión conforme a estos términos. No se te transfiere ningún derecho sobre el código fuente. Los componentes de terceros se rigen por sus propias licencias.
-          Las marcas y contenidos de plataformas de vacantes y empresas pertenecen a sus titulares; {APP_NAME} no tiene afiliación con ellos [REVISAR CON ABOGADO].
+          Las marcas y contenidos de plataformas de vacantes y empresas pertenecen a sus titulares; {APP_NAME} no tiene afiliación con ellos.
         </p>
       </Seccion>
 
@@ -131,7 +130,7 @@ export default function TerminosPage() {
         <p>
           El servicio y la extensión se ofrecen «tal cual» y «según disponibilidad», sin garantías de ningún tipo, expresas o implícitas, en la medida permitida por la ley:
           no se garantiza que sean ininterrumpidos o libres de errores, que las vacantes estén vigentes o que los formularios se llenen o envíen correctamente en todos
-          los sitios (los sitios de terceros pueden cambiar sin aviso) [REVISAR CON ABOGADO: alcance de la exclusión frente a derechos irrenunciables del consumidor].
+          los sitios (los sitios de terceros pueden cambiar sin aviso).
         </p>
       </Seccion>
 
@@ -139,29 +138,26 @@ export default function TerminosPage() {
         <p>
           En la medida máxima permitida por la ley, el prestador no responderá por daños indirectos, incidentales, especiales o consecuentes, pérdida de oportunidades
           laborales, de ingresos o de datos, ni por actos u omisiones de empresas, plataformas o terceros. La responsabilidad total del prestador frente a ti por cualquier
-          reclamo relacionado con el servicio se limita a [COMPLETAR: monto o criterio de límite] [REVISAR CON ABOGADO: límite exacto y su validez conforme a la ley
-          mexicana]. Nada de lo anterior excluye la responsabilidad que no pueda excluirse por ley, incluida la derivada de dolo o mala fe.
+          reclamo relacionado con el servicio se limita a lo que hayas pagado por el servicio en los 12 meses anteriores al reclamo, que, al ser gratuito, es de $0 MXN. Nada de lo anterior excluye la responsabilidad que no pueda excluirse por ley, incluida la derivada de dolo o mala fe.
         </p>
         <p>
           Consumidores: si la ley federal de protección al consumidor te resulta aplicable, tus derechos irrenunciables no se ven afectados por estos términos.
-          Puedes presentar quejas ante la Procuraduría Federal del Consumidor (PROFECO) [REVISAR CON ABOGADO: aplicabilidad de la normativa de consumo a un servicio
-          gratuito y de acceso limitado, y leyendas obligatorias].
+          Puedes presentar quejas ante la Procuraduría Federal del Consumidor (PROFECO).
         </p>
       </Seccion>
 
       <Seccion titulo="Indemnización">
         <p>
-          Aceptas responder por los reclamos de terceros que surjan de tu contenido o de tu uso del servicio en contravención de estos términos [REVISAR CON ABOGADO:
-          conveniencia y alcance de esta cláusula].
+          Aceptas responder por los reclamos de terceros que surjan de tu contenido o de tu uso del servicio en contravención de estos términos.
         </p>
       </Seccion>
 
       <Seccion titulo="Terminación">
         <ul className="list-disc space-y-1 pl-5">
-          <li>Puedes dejar de usar el servicio cuando quieras: usa «Borrar mis datos guardados», desinstala la extensión y solicita la baja de tu cuenta a [COMPLETAR: correo de contacto].</li>
+          <li>Puedes dejar de usar el servicio cuando quieras: usa «Borrar mis datos guardados», desinstala la extensión y solicita la baja de tu cuenta a tiggreee@vmdev.lat.</li>
           <li>
             Podemos suspender o cancelar tu cuenta, o cerrar el servicio, de forma inmediata si incumples estos términos, si hay riesgo para la seguridad o para otras
-            personas, si lo exige la ley, o por razones operativas, incluido el cupo de cuentas [REVISAR CON ABOGADO: aviso previo exigible].
+            personas, si lo exige la ley, o por razones operativas, incluido el cupo de cuentas.
           </li>
           <li>Al terminar, tu licencia de uso cesa y tus datos se tratan conforme al aviso de privacidad. Subsistirán las cláusulas que por su naturaleza deban subsistir.</li>
         </ul>
@@ -170,14 +166,14 @@ export default function TerminosPage() {
       <Seccion titulo="Cambios a estos términos">
         <p>
           Podemos modificar estos términos. Los cambios se publican en esta página con una nueva fecha de actualización; si son sustanciales se procurará avisarte en la
-          app. Usar el servicio después del cambio implica su aceptación [REVISAR CON ABOGADO: eficacia del consentimiento por uso continuado].
+          app. Usar el servicio después del cambio implica su aceptación.
         </p>
       </Seccion>
 
       <Seccion titulo="Ley aplicable y jurisdicción">
         <p>
           Estos términos se rigen por las leyes de los Estados Unidos Mexicanos. Para su interpretación y cumplimiento, las partes se someten a los tribunales competentes
-          de [COMPLETAR: ciudad y estado] [REVISAR CON ABOGADO: jurisdicción, y renuncia a otro fuero]. Antes de acudir a un juicio, las partes procurarán resolver la
+          de Morelia, Michoacán. Antes de acudir a un juicio, las partes procurarán resolver la
           controversia de buena fe mediante el contacto indicado arriba.
         </p>
       </Seccion>
@@ -190,13 +186,13 @@ export default function TerminosPage() {
           no job outcome is guaranteed. You are responsible for the truthfulness of your content, for reviewing it before it is sent, and for complying with the rules
           of each job platform. Accounts are limited in number and access may be changed or closed. The service is provided &quot;as is&quot; without warranties, and
           liability is limited to the extent permitted by law. You keep ownership of your content and grant a limited licence to process it only to provide the service.
-          Either party may terminate at any time. The terms are governed by the laws of Mexico, with the courts of [COMPLETAR: ciudad y estado] having jurisdiction.
-          The Spanish text prevails. [REVISAR CON ABOGADO]
+          Either party may terminate at any time. The terms are governed by the laws of Mexico, with the courts of Morelia, Michoacán having jurisdiction.
+          The Spanish text prevails.
         </p>
       </Seccion>
 
       <Seccion titulo="Contacto">
-        <p>Dudas sobre estos términos: [COMPLETAR: correo de contacto].</p>
+        <p>Dudas sobre estos términos: tiggreee@vmdev.lat.</p>
       </Seccion>
     </main>
   );

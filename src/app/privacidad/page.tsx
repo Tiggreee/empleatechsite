@@ -30,8 +30,7 @@ export default function PrivacidadPage() {
 
       <Seccion titulo="Responsable del tratamiento">
         <p>
-          Responsable: [COMPLETAR: nombre completo o razón social de quien opera {APP_NAME}]. Domicilio para oír y recibir notificaciones: [COMPLETAR: domicilio]
-          [REVISAR CON ABOGADO]. Correo para asuntos de privacidad: [COMPLETAR: correo de contacto de privacidad].
+          Responsable: Victor Manuel Salgado Luna, persona física. Domicilio para oír y recibir notificaciones: Morelia, Michoacán, México. Correo para asuntos de privacidad: tiggreee@vmdev.lat.
         </p>
       </Seccion>
 
@@ -140,7 +139,7 @@ export default function PrivacidadPage() {
         <p>No se venden ni se ceden tus datos. Intervienen estos terceros:</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Google: confirma tu identidad cuando eliges «Entrar con Google». Recibe lo que ya sabe (que usas {APP_NAME}); no recibe tu CV.</li>
-          <li>Neon (base de datos) y Vercel (hospedaje y tareas programadas): alojan y procesan los datos por cuenta de {APP_NAME}, como encargados. Pueden operar en servidores fuera de México [REVISAR CON ABOGADO].</li>
+          <li>Neon (base de datos) y Vercel (hospedaje y tareas programadas): alojan y procesan los datos por cuenta de {APP_NAME}, como encargados. Pueden operar en servidores fuera de México.</li>
           <li>
             Plataformas de vacantes consultadas en la búsqueda diaria (por ejemplo Get on Board, Remotive, Remote OK, Jobicy, Himalayas, Arbeitnow, Adzuna, Jooble, USAJOBS,
             Greenhouse, Lever, Ashby, Freelancer.com y Braintrust, según estén activas): reciben términos de búsqueda derivados de tus habilidades, el país y si buscas solo
@@ -164,26 +163,25 @@ export default function PrivacidadPage() {
       <Seccion titulo="Derechos ARCO y revocación del consentimiento">
         <p>
           Tienes derecho a Acceder a tus datos, Rectificarlos, Cancelarlos y Oponerte a su tratamiento, y a revocar tu consentimiento o limitar su uso. Puedes ejercerlos
-          escribiendo a [COMPLETAR: correo para solicitudes ARCO] con tu nombre, el correo de tu cuenta, la descripción del derecho que ejerces y, si aplica, los
-          datos a corregir. Se te responderá en un plazo de [COMPLETAR: plazo; la LFPDPPP fija 20 días hábiles para comunicar la determinación y 15 para hacerla
-          efectiva] [REVISAR CON ABOGADO]. Si consideras vulnerado tu derecho, puedes acudir a la autoridad en materia de protección de datos [REVISAR CON ABOGADO: autoridad competente vigente].
+          escribiendo a tiggreee@vmdev.lat con tu nombre, el correo de tu cuenta, la descripción del derecho que ejerces y, si aplica, los
+          datos a corregir. Se te responderá en un plazo de 20 días hábiles para comunicarte la determinación y 15 días hábiles más para hacerla efectiva. Si consideras vulnerado tu derecho, puedes acudir a la autoridad de protección de datos personales competente conforme a la ley aplicable.
         </p>
         <p>
-          Plazo de conservación: tus datos se conservan mientras tengas cuenta; al cancelarla se eliminan, salvo lo que una ley obligue a conservar [REVISAR CON ABOGADO].
+          Plazo de conservación: tus datos se conservan mientras tengas cuenta; al cancelarla se eliminan, salvo lo que una ley obligue a conservar.
         </p>
-        <p>Al entrar con Google y usar el servicio manifiestas tu consentimiento al tratamiento descrito en este aviso [REVISAR CON ABOGADO: forma de consentimiento].</p>
+        <p>Al entrar con Google y usar el servicio manifiestas tu consentimiento al tratamiento descrito en este aviso.</p>
       </Seccion>
 
       <Seccion titulo="Residentes de California (CCPA/CPRA)">
         <p>
           {APP_NAME} no vende ni comparte información personal con fines de publicidad conductual, y no la usa para elaborar perfiles comerciales. Los residentes de
           California pueden solicitar conocer, corregir o eliminar su información personal, o limitar su uso, por el mismo medio de la sección anterior, y no serán
-          tratados de forma discriminatoria por ejercerlos [REVISAR CON ABOGADO: aplicabilidad y umbrales de la CCPA/CPRA].
+          tratados de forma discriminatoria por ejercerlos.
         </p>
       </Seccion>
 
       <Seccion titulo="Cambios a este aviso">
-        <p>Cualquier cambio se publicará en esta página con una nueva fecha de actualización; el uso continuado del servicio posterior al cambio se entiende como conocimiento del aviso vigente [REVISAR CON ABOGADO].</p>
+        <p>Cualquier cambio se publicará en esta página con una nueva fecha de actualización; el uso continuado del servicio posterior al cambio se entiende como conocimiento del aviso vigente.</p>
       </Seccion>
 
       <Seccion titulo="In English">
@@ -203,7 +201,7 @@ export default function PrivacidadPage() {
       </Seccion>
 
       <Seccion titulo="Contacto">
-        <p>Dudas o solicitudes sobre tus datos: [COMPLETAR: correo de contacto de privacidad]. También aparece el contacto del desarrollador en la ficha de {APP_NAME} en la Chrome Web Store.</p>
+        <p>Dudas o solicitudes sobre tus datos: tiggreee@vmdev.lat. También aparece el contacto del desarrollador en la ficha de {APP_NAME} en la Chrome Web Store.</p>
       </Seccion>
     </main>
   );
