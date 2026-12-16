@@ -6,6 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     return [
       { url: `${SITIO}/conoce`, changeFrequency: "monthly", priority: 1 },
       { url: `${SITIO}/privacidad`, changeFrequency: "yearly", priority: 0.3 },
+      { url: `${SITIO}/terminos`, changeFrequency: "yearly", priority: 0.3 },
     ];
   }
   return [
