@@ -148,6 +148,7 @@ export default function PrivacidadPage() {
           <li>La empresa a la que te postulas: recibe los datos de tu formulario solo cuando se envía, por ti o por el envío que tú aprobaste o activaste.</li>
           <li>Autoridades: cuando una ley u orden de autoridad competente lo exija.</li>
         </ul>
+        <p>Al entrar con Google y usar el servicio aceptas las transferencias descritas arriba, necesarias para prestarlo. Si no las aceptas, no uses el servicio y pide la eliminación de tu cuenta al correo de privacidad.</p>
         <p>{APP_NAME} no envía tu CV ni tus datos a servicios de inteligencia artificial de terceros: el análisis y los documentos se generan con lógica propia de la aplicación.</p>
       </Seccion>
 
@@ -164,7 +165,7 @@ export default function PrivacidadPage() {
         <p>
           Tienes derecho a Acceder a tus datos, Rectificarlos, Cancelarlos y Oponerte a su tratamiento, y a revocar tu consentimiento o limitar su uso. Puedes ejercerlos
           escribiendo a tiggreee@vmdev.lat con tu nombre, el correo de tu cuenta, la descripción del derecho que ejerces y, si aplica, los
-          datos a corregir. Se te responderá en un plazo de 20 días hábiles para comunicarte la determinación y 15 días hábiles más para hacerla efectiva. Si consideras vulnerado tu derecho, puedes acudir a la autoridad de protección de datos personales competente conforme a la ley aplicable.
+          datos a corregir. Se te comunicará la determinación en un máximo de 20 días contados desde que se recibe tu solicitud y, si procede, se hará efectiva dentro de los 15 días siguientes; ambos plazos pueden ampliarse una sola vez por un periodo igual cuando las circunstancias lo justifiquen (Ley Federal de Protección de Datos Personales en Posesión de los Particulares, art. 31). Si consideras vulnerado tu derecho, puedes acudir a la Secretaría Anticorrupción y Buen Gobierno, autoridad en la materia desde la ley publicada el 20 de marzo de 2025.
         </p>
         <p>
           Plazo de conservación: tus datos se conservan mientras tengas cuenta; al cancelarla se eliminan, salvo lo que una ley obligue a conservar.

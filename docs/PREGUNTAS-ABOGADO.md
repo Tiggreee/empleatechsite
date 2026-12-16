@@ -25,3 +25,11 @@ Datos usados en las páginas: responsable Victor Manuel Salgado Luna (persona f�
 
 ## Licencias
 - Confirmar que el favicon es propio.
+
+## Ya verificado contra el texto oficial (no requiere abogado)
+Fuente: LFPDPPP publicada en el DOF el 20-03-2025 (https://www.ordenjuridico.gob.mx/Documentos/Federal/html/wo125102.html).
+- Autoridad: Secretaría Anticorrupción y Buen Gobierno (sustituye al INAI). Ya nombrada en el aviso.
+- Plazos ARCO (art. 31): 20 días para comunicar y 15 para hacer efectiva, ampliables una vez; el artículo no dice "hábiles". Texto corregido.
+- Contenido mínimo del aviso (art. 15): identidad y domicilio, datos, finalidades, medios para limitar uso, mecanismos ARCO, procedimiento de cambios.
+- Transferencias (art. 35): el aviso debe incluir cláusula de aceptación o no; agregada.
+- CCPA/CPRA: aplica por ingresos > $26.6 M USD, 100,000+ residentes de California o 50% de ingresos por vender datos; el sitio no cumple ninguno (fuentes: IAPP, Jackson Lewis).
