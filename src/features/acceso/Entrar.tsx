@@ -189,6 +189,13 @@ export default function Entrar() {
               <LogoGoogle />
               Entrar con Google
             </a>
+            <p className="mt-3 text-xs text-tenue">
+              Al entrar aceptas el{" "}
+              <a href="/privacidad" className="underline underline-offset-4">
+                aviso de privacidad
+              </a>
+              .
+            </p>
           </div>
         )}
         {error && (
