@@ -129,7 +129,7 @@ function TarjetaVacante({ item, ahora, onGuardar, onDescartar }: { item: Guardad
       <div className="min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">{v.titulo}</h3>
+          <h2 className="text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">{v.titulo}</h2>
           <p className="mt-1 font-mono text-xs uppercase tracking-wider text-tenue">
             {v.empresa} / {fuente}
           </p>

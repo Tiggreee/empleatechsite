@@ -131,7 +131,7 @@ export default function Hoy() {
           <div aria-label="Avance del día" role="group" className="md:text-right">
             <p aria-hidden="true" className="text-6xl font-black leading-[0.85] tracking-[-0.06em] sm:text-8xl lg:text-9xl">
               {cola.enviadasHoy}
-              <span className="text-linea">/{meta}</span>
+              <span className="text-tenue">/{meta}</span>
             </p>
             <div className="mt-3 h-2 w-full bg-superficie md:ml-auto md:w-64" role="progressbar" aria-label="Avance de la meta diaria" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance}>
               <div className="h-full bg-naranja" style={{ width: `${avance}%` }} />
