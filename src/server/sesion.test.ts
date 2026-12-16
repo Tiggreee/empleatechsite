@@ -38,7 +38,7 @@ describe("tokens de sesión y de la extensión", () => {
 
 describe("rutas sin sesión", () => {
   it("solo la entrada, las páginas de presentación y lo que el navegador pide solo", () => {
-    for (const r of ["/entrar", "/conoce", "/privacidad", "/sitemap.xml", "/api/acceso", "/icon/32", "/manifest.webmanifest", "/robots.txt", "/sw.js", "/opengraph-image"]) expect(rutaPublica(r), r).toBe(true);
-    for (const r of ["/", "/hoy", "/perfil", "/api/state", "/api/autollenado", "/entrar-falso", "/conoce/x", "/privacidad/x", "/api/vacantes"]) expect(rutaPublica(r), r).toBe(false);
+    for (const r of ["/entrar", "/conoce", "/privacidad", "/terminos", "/sitemap.xml", "/api/acceso", "/icon/32", "/manifest.webmanifest", "/robots.txt", "/sw.js", "/opengraph-image"]) expect(rutaPublica(r), r).toBe(true);
+    for (const r of ["/", "/hoy", "/perfil", "/api/state", "/api/autollenado", "/entrar-falso", "/conoce/x", "/privacidad/x", "/terminos/x", "/api/vacantes"]) expect(rutaPublica(r), r).toBe(false);
   });
 });

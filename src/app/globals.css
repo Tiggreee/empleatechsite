@@ -65,6 +65,11 @@
     outline-offset: 2px;
   }
   #contenido:focus-visible { outline: none; }
+  /* Los selectores de archivo ocultos con sr-only: el foco se muestra en su etiqueta. */
+  label:has(> input.sr-only:focus-visible) {
+    outline: 3px solid var(--texto);
+    outline-offset: 2px;
+  }
 }
 
 @layer components {

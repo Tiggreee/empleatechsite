@@ -42,7 +42,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <p className="mx-auto mt-2 max-w-3xl">Tus CVs, ofertas guardadas y postulaciones viven en tu propia base de datos, solo para ti. Puedes exportarlos o borrarlos cuando quieras.</p>
             <p className="mt-3">
               <a href="/privacidad" className="uppercase tracking-widest underline underline-offset-4 hover:text-texto">
-                Privacidad
+                Aviso de privacidad
+              </a>
+              {" · "}
+              <a href="/terminos" className="uppercase tracking-widest underline underline-offset-4 hover:text-texto">
+                Términos del servicio
               </a>
             </p>
           </footer>
