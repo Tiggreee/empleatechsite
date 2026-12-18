@@ -7,6 +7,7 @@ import { asignarValor, capturarRespuestas, elegirListas, elegirSugerencias, esca
 import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { MARCA_IA, SUPERVISADAS_IA, fuentesDe, pedidoPara, preguntasAbiertas, respuestaValida, type PedidoIa, type VacanteIa } from "@/core/autollenado/respuestaIa";
 import { claveDePostulacion } from "@/core/autollenado/url";
+import type { ModoEnvio } from "@/core/reporte/reporteDiario";
 import { Panel, esc, mensaje } from "./panel";
 
 interface Archivo {
@@ -49,12 +50,16 @@ async function anotar(url: string) {
   await chrome.storage.local.set({ [CLAVE_BITACORA]: [...previo, registro].slice(-100) });
 }
 
-/** Vuelve a revisar justo antes de enviar: el formulario pudo cambiar mientras esperaba. */
-async function enviar(p: Panel, supervisada: boolean) {
+/**
+ * Vuelve a revisar justo antes de enviar: el formulario pudo cambiar mientras esperaba.
+ * `sola`: la mandó la cuenta regresiva del automático, no tu clic.
+ */
+async function enviar(p: Panel, supervisada: boolean, sola = false) {
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
   if (!d.puede) return p.mostrar(`<p class="error">No lo envié. ${esc(d.motivo)}</p>`);
   await anotar(location.href);
+  modoPendiente = sola ? "automatica" : "aprobada";
   const conIa = supervisada && conRespuestasIa();
   await guardarEstado({
     ...estado,
@@ -117,7 +122,7 @@ async function responderAbiertas(p: Panel, r: Respuesta): Promise<number> {
 function avisarRepetida(p: Panel, envio: Envio) {
   const cuando = new Date(envio.fecha).toLocaleDateString("es-MX", { day: "numeric", month: "long" });
   p.agregar(`<p class="error">A esta ya le diste enviar el ${esc(cuando)}. Si el sitio la aceptó, regístrala y no la mandes otra vez.</p>`);
-  p.boton("Sí se envió: registrarla", () => void avisarEnvio(location.href, document.title));
+  p.boton("Sí se envió: registrarla", () => void avisarEnvio(location.href, document.title, "manual"));
   p.boton(
     "No se envió: permitir reenviar",
     () => void leerBitacora().then((b) => chrome.storage.local.set({ [CLAVE_BITACORA]: b.filter((e) => !misma(e.url, location.href)) })).then(() => revisar(p, 0)),
@@ -136,7 +141,10 @@ async function ofrecerEnvio(p: Panel) {
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
   // Se agrega debajo: arriba sigue la lista de lo que falta.
-  if (!d.puede) return p.agregar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
+  if (!d.puede) {
+    void avisarTrabada(d.motivo);
+    return p.agregar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
+  }
   const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
   if (conRespuestasIa() && estado.iaAprobadas < SUPERVISADAS_IA) {
     p.agregar(`<p class="ok">Listo para enviar. La IA escribió las respuestas en amarillo: léelas antes (${estado.iaAprobadas + 1} de ${SUPERVISADAS_IA} revisadas). ${hoy}</p>`);
@@ -152,7 +160,7 @@ async function ofrecerEnvio(p: Panel) {
     return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => revisar(p, 0)), false);
   }
   p.agregar(`<p class="ok">Se envía solo en ${ESPERA_MS / 1000} segundos. ${hoy}</p>`);
-  cuentaRegresiva = setTimeout(() => void enviar(p, false), ESPERA_MS);
+  cuentaRegresiva = setTimeout(() => void enviar(p, false, true), ESPERA_MS);
   p.boton("Cancelar", () => {
     clearTimeout(cuentaRegresiva);
     p.mostrar(`<p>Cancelado. Este lo envías tú.</p>`);
@@ -181,6 +189,21 @@ let ultimoEnvio = 0;
 let enCola: Promise<boolean> | undefined;
 /** Cuenta regresiva del envío automático en curso. */
 let cuentaRegresiva: ReturnType<typeof setTimeout> | undefined;
+/** Cómo se está enviando ahora: lo pone el panel antes de su clic; si no lo puso, lo enviaste tú con el botón del sitio. */
+let modoPendiente: ModoEnvio | undefined;
+let trabadaAvisada = false;
+/** La vacante de este formulario, si llegó por tu búsqueda. */
+let vacanteActual: VacanteIa | undefined;
+
+/**
+ * En la lista automática, un formulario que no se pudo enviar solo va al correo de la noche con su motivo. Si lo estás
+ * llenando tú a mano, no: ahí ya lo estás viendo.
+ */
+async function avisarTrabada(motivo: string) {
+  if (trabadaAvisada || !(await (enCola ?? Promise.resolve(false)))) return;
+  trabadaAvisada = true;
+  await mensaje({ tipo: "evento", cuerpo: { tipo: "trabada", url: location.href, empresa: vacanteActual?.empresa, puesto: vacanteActual?.titulo ?? document.title, motivo } }).catch(() => undefined);
+}
 
 function revisar(p: Panel, llenados: number) {
   clearTimeout(cuentaRegresiva);
@@ -199,6 +222,7 @@ async function llenar(p: Panel) {
   try {
     const r = await mensaje<Respuesta>({ tipo: "datos", url: location.href });
     enProceso = r.enProceso;
+    vacanteActual = r.vacante;
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
     const sugeridos = await elegirSugerencias(document, r.datos);
     const listas = await elegirListas(document, r.datos);
@@ -216,11 +240,22 @@ async function llenar(p: Panel) {
   }
 }
 
-/** `titulo`: el del formulario al enviar (el de la página de confirmación suele ser un «Thank you» genérico). */
-async function avisarEnvio(url: string, titulo: string) {
+interface Pendiente {
+  url: string;
+  titulo?: string;
+  t: number;
+  modo?: ModoEnvio;
+  ia?: boolean;
+}
+
+/**
+ * `titulo`: el del formulario al enviar (el de la página de confirmación suele ser un «Thank you» genérico).
+ * `modo` e `ia` van al correo de la noche: cómo salió y si llevaba respuestas de tu IA.
+ */
+async function avisarEnvio(url: string, titulo: string, modo: ModoEnvio = "manual", ia = false) {
   sessionStorage.removeItem(PENDIENTE);
   try {
-    const r = await mensaje<{ registrada: boolean; empresa: string; puesto: string }>({ tipo: "evento", cuerpo: { tipo: "enviada", url, titulo } });
+    const r = await mensaje<{ registrada: boolean; empresa: string; puesto: string }>({ tipo: "evento", cuerpo: { tipo: "enviada", url, titulo, modo, ia } });
     panel ??= new Panel();
     panel.mostrar(`<p class="ok">${r.registrada ? `Registrada en tu tracker: ${esc(r.puesto)} en ${esc(r.empresa)}.` : "Esta postulación ya estaba registrada."}</p>`);
     await ofrecerSiguiente(panel);
@@ -249,12 +284,15 @@ function vigilarEnvio(p: Panel) {
     if (items.length) void mensaje({ tipo: "evento", cuerpo: { tipo: "aprendizaje", items } }).catch(() => undefined);
     const url = location.href;
     const titulo = document.title;
-    sessionStorage.setItem(PENDIENTE, JSON.stringify({ url, titulo, t: Date.now() }));
+    const modo = modoPendiente ?? "manual";
+    const ia = conRespuestasIa();
+    modoPendiente = undefined;
+    sessionStorage.setItem(PENDIENTE, JSON.stringify({ url, titulo, t: Date.now(), modo, ia } satisfies Pendiente));
     let intentos = 0;
     const reloj = setInterval(() => {
       if (parecePostulacionEnviada(location.href, document.body?.innerText ?? "")) {
         clearInterval(reloj);
-        void avisarEnvio(url, titulo);
+        void avisarEnvio(url, titulo, modo, ia);
       } else if (++intentos > 30) {
         clearInterval(reloj);
         p.mostrar(`<p class="error">El sitio no confirmó el envío. Revisa el formulario: puede pedir captcha o algún dato.</p>`);
@@ -280,9 +318,9 @@ function iniciar() {
   const pendiente = sessionStorage.getItem(PENDIENTE);
   if (pendiente) {
     try {
-      const { url, titulo, t } = JSON.parse(pendiente) as { url: string; titulo?: string; t: number };
+      const { url, titulo, t, modo, ia } = JSON.parse(pendiente) as Pendiente;
       if (Date.now() - t < 5 * 60_000 && parecePostulacionEnviada(location.href, document.body?.innerText ?? "")) {
-        void avisarEnvio(url, titulo ?? document.title);
+        void avisarEnvio(url, titulo ?? document.title, modo, ia);
         return;
       }
     } catch {

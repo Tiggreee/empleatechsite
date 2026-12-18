@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
 import { datosParaFormulario, descartarCerrada, guardarAprendidas, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
+import { anotarEnBitacora } from "@/server/bitacora";
 import { usuarioDeLaPeticion } from "@/server/usuario";
 
 export const runtime = "nodejs";
@@ -68,7 +69,15 @@ export async function POST(request: Request) {
     const usuario = await usuarioDeLaPeticion(request, { extension: true });
     if (body.tipo === "enviada") {
       const titulo = typeof body.titulo === "string" ? body.titulo : "";
-      return responder(await registrarEnvio(usuario, urlValida(body.url), titulo), origen);
+      const url = urlValida(body.url);
+      const r = await registrarEnvio(usuario, url, titulo);
+      if (r.registrada) await anotarEnBitacora(usuario, { tipo: "enviada", url, empresa: r.empresa, puesto: r.puesto, modo: body.modo, ia: body.ia });
+      return responder(r, origen);
+    }
+    if (body.tipo === "trabada") {
+      // Para el correo de la noche: qué formulario no se pudo enviar solo y por qué.
+      await anotarEnBitacora(usuario, { tipo: "trabada", url: urlValida(body.url), empresa: body.empresa, puesto: body.puesto, motivo: body.motivo });
+      return responder({ anotada: true }, origen);
     }
     if (body.tipo === "cerrada") return responder(await descartarCerrada(usuario, urlValida(body.url)), origen);
     if (body.tipo === "aprendizaje") return responder({ guardadas: await guardarAprendidas(usuario, body.items) }, origen);

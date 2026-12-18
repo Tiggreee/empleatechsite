@@ -152,6 +152,11 @@ export async function renovarSelloInvitado(id: string): Promise<string> {
 
 /** Para la búsqueda diaria: las cuentas de Google, de la que entró más reciente a la que menos. */
 export async function invitadosConCuenta(): Promise<string[]> {
-  const { rows } = await getPool().query(`select id from usuarios order by ultimo_acceso desc`);
-  return rows.map((f) => f.id as string);
+  return (await correosDeInvitados()).map((f) => f.usuario);
+}
+
+/** Para el correo de la noche: cada cuenta de Google con su correo, de la que entró más reciente a la que menos. */
+export async function correosDeInvitados(): Promise<{ usuario: string; correo: string }[]> {
+  const { rows } = await getPool().query(`select id, correo from usuarios order by ultimo_acceso desc`);
+  return rows.map((f) => ({ usuario: f.id as string, correo: f.correo as string }));
 }
