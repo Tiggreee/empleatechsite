@@ -24,7 +24,8 @@ export interface ArchivoBase64 {
 
 export interface RespuestaAutollenado {
   datos: DatosAutollenado;
-  vacante?: { id: string; titulo: string; empresa: string };
+  /** `descripcion`: para que tu IA local conteste «¿por qué aquí?» con lo que dice la vacante, sin inventar. */
+  vacante?: { id: string; titulo: string; empresa: string; descripcion: string };
   archivos: { cv?: ArchivoBase64; carta?: ArchivoBase64 };
   /** Puesto al que ya te postulaste en esta empresa y sigue en proceso. */
   enProceso?: string;
@@ -114,7 +115,7 @@ export async function datosParaFormulario(usuario: string, url: string, ahora = 
   return {
     // El formulario sí toma de tu CV lo que no contestaste (años, inglés, país); la carta de arriba, solo lo declarado.
     datos: datosDelPerfil(base, { respuestas: respuestasConElCv(perfil.respuestas, base, ahora), carta, cvTexto: cvATexto(doc, idioma), aprendidas }, ahora),
-    ...(vacante ? { vacante: { id: vacante.id, titulo: vacante.titulo, empresa: vacante.empresa } } : {}),
+    ...(vacante ? { vacante: { id: vacante.id, titulo: vacante.titulo, empresa: vacante.empresa, descripcion: (vacante.descripcion ?? "").slice(0, 3000) } } : {}),
     ...(abierta ? { enProceso: abierta.puesto } : {}),
     archivos: {
       cv: { nombre: nombreArchivo("CV", nombre), tipo: "application/pdf", base64: Buffer.from(pdfCv).toString("base64") },

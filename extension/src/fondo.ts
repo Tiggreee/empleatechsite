@@ -27,7 +27,36 @@ type Mensaje =
   | { tipo: "cola-enviada" }
   | { tipo: "quedan" }
   | { tipo: "ir-a-mi-lista" }
+  | { tipo: "redactar"; sistema?: unknown; usuario?: unknown }
   | { tipo: "guardar-cv"; nombre?: unknown; base64?: unknown };
+
+/** Ollama en tu computadora. Para aceptar a la extensión necesita OLLAMA_ORIGINS con su origen chrome-extension://. */
+const OLLAMA = "http://127.0.0.1:11434";
+const MODELO_IA = "llama3.1:8b";
+/** En un procesador sin tarjeta de video una respuesta tarda unos 20 s; más de 3 min es que algo se trabó. */
+const ESPERA_IA_MS = 180_000;
+
+/** Pide una respuesta a la IA local. Nada sale de tu computadora: Ollama corre en ella. */
+async function redactar(sistema: unknown, usuario: unknown): Promise<string> {
+  if (typeof sistema !== "string" || typeof usuario !== "string" || usuario.length > 20_000) throw new Error("Pedido inválido.");
+  const { modeloIa } = await chrome.storage.local.get("modeloIa");
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), ESPERA_IA_MS);
+  try {
+    const res = await fetch(`${OLLAMA}/api/generate`, {
+      method: "POST",
+      signal: corte.signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: typeof modeloIa === "string" && modeloIa ? modeloIa : MODELO_IA, system: sistema, prompt: usuario, stream: false, options: { temperature: 0.3, num_predict: 320 } }),
+    });
+    if (res.status === 403) throw new Error("Ollama no acepta a la extensión: falta OLLAMA_ORIGINS.");
+    if (!res.ok) throw new Error(`Ollama respondió ${res.status}.`);
+    const cuerpo = (await res.json()) as { response?: unknown };
+    return typeof cuerpo.response === "string" ? cuerpo.response : "";
+  } finally {
+    clearTimeout(reloj);
+  }
+}
 
 /** Páginas desde las que se acepta la conexión de un clic: tu EmpleaTech en internet o en tu computadora. */
 const APPS = /^(https:\/\/empleatech\.site|http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?)$/;
@@ -158,6 +187,12 @@ chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
   }
   if (msg.tipo === "quedan") {
     void leerCola().then((c) => responder({ ok: true, datos: c.pestana !== undefined && c.pestana === remitente.tab?.id ? c.urls.length : 0 }));
+    return true;
+  }
+  if (msg.tipo === "redactar") {
+    redactar(msg.sistema, msg.usuario)
+      .then((texto) => responder({ ok: true, datos: texto }))
+      .catch((e: unknown) => responder({ ok: false, error: e instanceof Error ? e.message : "La IA local no respondió." }));
     return true;
   }
   if (msg.tipo === "ir-a-mi-lista") {

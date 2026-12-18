@@ -2,9 +2,10 @@
  * Panel de EmpleaTech sobre los formularios de Greenhouse, Lever y Ashby. Llena lo que sabe, marca lo que falta,
  * envía cuando está completo (con tu aprobación las primeras veces), registra la postulación y aprende tus respuestas.
  */
-import type { DatosAutollenado } from "@/core/autollenado/campos";
-import { capturarRespuestas, elegirListas, elegirSugerencias, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
+import { idiomaDelFormulario, type DatosAutollenado } from "@/core/autollenado/campos";
+import { asignarValor, capturarRespuestas, elegirListas, elegirSugerencias, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
 import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { MARCA_IA, SUPERVISADAS_IA, fuentesDe, pedidoPara, preguntasAbiertas, respuestaValida, type PedidoIa, type VacanteIa } from "@/core/autollenado/respuestaIa";
 import { claveDePostulacion } from "@/core/autollenado/url";
 import { Panel, esc, mensaje } from "./panel";
 
@@ -15,7 +16,7 @@ interface Archivo {
 }
 interface Respuesta {
   datos: DatosAutollenado;
-  vacante?: { titulo: string; empresa: string };
+  vacante?: VacanteIa;
   archivos: { cv?: Archivo; carta?: Archivo };
   enProceso?: string;
 }
@@ -54,8 +55,62 @@ async function enviar(p: Panel, supervisada: boolean) {
   const d = decidirEnvio(document, location.hostname, estado);
   if (!d.puede) return p.mostrar(`<p class="error">No lo envié. ${esc(d.motivo)}</p>`);
   await anotar(location.href);
-  await guardarEstado({ ...estado, enviadasHoy: estado.enviadasHoy + 1, supervisadas: estado.supervisadas + (supervisada ? 1 : 0) });
+  const conIa = supervisada && conRespuestasIa();
+  await guardarEstado({
+    ...estado,
+    enviadasHoy: estado.enviadasHoy + 1,
+    supervisadas: estado.supervisadas + (supervisada ? 1 : 0),
+    iaAprobadas: estado.iaAprobadas + (conIa ? 1 : 0),
+  });
   d.boton.click();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Preguntas abiertas con IA local
+
+/** ¿Quedó en el formulario alguna respuesta que escribió la IA y no has cambiado? */
+const conRespuestasIa = () => Array.from(document.querySelectorAll<HTMLInputElement>(`[${MARCA_IA}]`)).some((el) => el.getAttribute(MARCA_IA) === el.value);
+
+interface ModeloChrome {
+  availability(): Promise<string>;
+  create(o: { initialPrompts: { role: "system"; content: string }[] }): Promise<{ prompt(t: string): Promise<string>; destroy(): void }>;
+}
+
+/** Sin Ollama: la IA que trae Chrome (Gemini Nano), si ya está en tu equipo. No se descarga desde aquí. */
+async function redactarEnChrome(p: PedidoIa): Promise<string> {
+  const lm = (globalThis as { LanguageModel?: ModeloChrome }).LanguageModel;
+  if (!lm || (await lm.availability()) !== "available") throw new Error("Sin IA en Chrome.");
+  const sesion = await lm.create({ initialPrompts: [{ role: "system", content: p.sistema }] });
+  try {
+    return await sesion.prompt(p.usuario);
+  } finally {
+    sesion.destroy();
+  }
+}
+
+/**
+ * Contesta con tu IA local las preguntas abiertas obligatorias. Cada respuesta se valida (nada de plantillas ni de
+ * «no tengo experiencia»); la que no pasa queda vacía para ti. Devuelve cuántas escribió.
+ */
+async function responderAbiertas(p: Panel, r: Respuesta): Promise<number> {
+  const controles = escanear(document);
+  const abiertas = preguntasAbiertas(controles, r.datos);
+  if (!abiertas.length) return 0;
+  const idioma = idiomaDelFormulario(controles.map((c) => c.etiqueta));
+  let escritas = 0;
+  for (const [i, c] of abiertas.entries()) {
+    p.mostrar(`<p>Escribiendo con tu IA la respuesta ${i + 1} de ${abiertas.length}…</p>`);
+    const pedido = pedidoPara(c.etiqueta, r.datos, r.vacante, idioma);
+    const texto = await mensaje<string>({ tipo: "redactar", ...pedido }).catch(() => redactarEnChrome(pedido).catch(() => ""));
+    const valida = respuestaValida(texto, fuentesDe(r.datos, r.vacante));
+    if (!valida) continue;
+    asignarValor(c.el, valida);
+    c.el.setAttribute(MARCA_IA, valida);
+    c.el.style.outline = "2px solid #fbbf24";
+    c.el.style.outlineOffset = "2px";
+    escritas++;
+  }
+  return escritas;
 }
 
 /** Si ya le diste enviar a esta vacante, no se ofrece mandarla otra vez sin que tú lo pidas. */
@@ -83,6 +138,10 @@ async function ofrecerEnvio(p: Panel) {
   // Se agrega debajo: arriba sigue la lista de lo que falta.
   if (!d.puede) return p.agregar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
   const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
+  if (conRespuestasIa() && estado.iaAprobadas < SUPERVISADAS_IA) {
+    p.agregar(`<p class="ok">Listo para enviar. La IA escribió las respuestas en amarillo: léelas antes (${estado.iaAprobadas + 1} de ${SUPERVISADAS_IA} revisadas). ${hoy}</p>`);
+    return p.boton("Aprobar y enviar", () => void enviar(p, true));
+  }
   if (estado.supervisadas < SUPERVISADAS) {
     p.agregar(`<p class="ok">Listo para enviar. Revísalo (${estado.supervisadas + 1} de ${SUPERVISADAS} supervisadas). ${hoy}</p>`);
     return p.boton("Aprobar y enviar", () => void enviar(p, true));
@@ -143,7 +202,9 @@ async function llenar(p: Panel) {
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
     const sugeridos = await elegirSugerencias(document, r.datos);
     const listas = await elegirListas(document, r.datos);
-    revisar(p, res.filter((x) => x.estado === "llenado").length + sugeridos + listas);
+    const ia = await responderAbiertas(p, r);
+    revisar(p, res.filter((x) => x.estado === "llenado").length + sugeridos + listas + ia);
+    if (ia) p.anteponer(`<p>Tu IA escribió ${ia} respuesta${ia === 1 ? "" : "s"} (en amarillo). Revísala${ia === 1 ? "" : "s"}: si cambias algo, lo aprendo.</p>`);
     const cv = res.find((x) => x.campo === "cv");
     if (cv?.estado === "llenado") p.anteponer(`<p>Adjunté ${r.vacante ? "tu CV a medida" : "tu CV"}: ${esc(r.archivos.cv?.nombre ?? "")}. No subas otro.</p>`);
     else if (cv?.estado === "ya-tenia") p.anteponer(`<p class="error">El CV ya tenía un archivo y no lo cambié. Revisa que sea el que quieres.</p>`);

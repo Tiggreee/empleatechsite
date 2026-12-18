@@ -73,6 +73,11 @@ export default function PrivacidadPage() {
           La extensión solo habla con tu {APP_NAME} (empleatech.site, o la dirección que tú configures), siempre cifrado (HTTPS) en internet. No manda datos a
           ningún otro servidor, no lee otras páginas y no registra tu historial de navegación.
         </p>
+        <p>
+          Para las preguntas abiertas de un formulario («¿por qué quieres trabajar aquí?») puede usar una IA que corre en tu propia computadora: Ollama
+          (127.0.0.1) o la IA integrada de Chrome. A esa IA le pasa tu CV, la vacante y la pregunta; nada de eso sale de tu equipo. Si no tienes ninguna, esas
+          preguntas las contestas tú.
+        </p>
       </Seccion>
 
       <Seccion titulo="Lo que declaramos en la Chrome Web Store">
@@ -126,7 +131,8 @@ export default function PrivacidadPage() {
           icon (the &quot;activeTab&quot; and &quot;scripting&quot; permissions). It submits only complete Greenhouse, Lever and Ashby forms: the first 5 with your approval, then on its own only if you turn that on, at most 10 a day. It talks only to your{" "}
           {APP_NAME} server, keeps in the extension&apos;s local storage that server address, a connection token, the auto-send setting, the daily count and a log of the last 100 forms it sent (address, date and answers), and sends your data to no third party.
           When you click «Guardar CV en Word», it saves that CV to a dated folder inside your Downloads folder and deletes only CVs it saved there more than a
-          day ago (the &quot;downloads&quot; permission); it never reads or touches any other file.
+          day ago (the &quot;downloads&quot; permission); it never reads or touches any other file. For open-ended form questions it may use an AI that runs on
+          your own computer (Ollama at 127.0.0.1, or Chrome&apos;s built-in AI): it passes your CV, the job and the question to it, and none of that leaves your device.
           No data is sold, shared, or used for advertising; there are no analytics or third-party cookies. Data categories handled: personally identifiable
           information (profile used to fill forms), authentication information (connection token), web history (only the URL and title of the application
           page you submit), user activity (only the click on that form&apos;s submit button) and website content (form questions, your answers to new
