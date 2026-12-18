@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
-import { datosParaFormulario, descartarCerrada, guardarAprendidas, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
+import { datosParaFormulario, descartarCerrada, guardarAprendidas, ligasDeHoy, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
 import { anotarEnBitacora } from "@/server/bitacora";
 import { usuarioDeLaPeticion } from "@/server/usuario";
 
@@ -55,8 +55,11 @@ export async function OPTIONS(request: Request) {
 export async function GET(request: Request) {
   try {
     const origen = verificar(request);
-    const url = urlValida(new URL(request.url).searchParams.get("url"));
-    return responder(await datosParaFormulario(await usuarioDeLaPeticion(request, { extension: true }), url), origen);
+    const params = new URL(request.url).searchParams;
+    const usuario = await usuarioDeLaPeticion(request, { extension: true });
+    // El arranque diario de la extensión pide tu lista de hoy.
+    if (params.get("lista") === "hoy") return responder({ urls: await ligasDeHoy(usuario) }, origen);
+    return responder(await datosParaFormulario(usuario, urlValida(params.get("url"))), origen);
   } catch (error) {
     return respuestaError(error);
   }

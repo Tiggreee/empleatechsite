@@ -2,7 +2,8 @@ import { perfilATexto, prepararDocumentos, type IdiomaDoc } from "@/core/documen
 import { cvATexto } from "@/core/documentos/formato";
 import { detectarIdioma, prep } from "@/core/analisis/texto";
 import type { DatosAutollenado } from "@/core/autollenado/campos";
-import { postulacionEnProceso } from "@/core/vacantes/cola";
+import { armarCola, postulacionEnProceso } from "@/core/vacantes/cola";
+import { esFuenteFreelance } from "@/core/vacantes/fuentes";
 import { puestoYEmpresa } from "@/core/autollenado/envio";
 import { estudioMasAlto } from "@/core/autollenado/estudios";
 import { claveDePostulacion, clavesDeVacante } from "@/core/autollenado/url";
@@ -14,7 +15,7 @@ import type { Vacante } from "@/core/vacantes/vacante";
 import { aplicarCambios, loadState } from "./app-state";
 import { consulta } from "./db";
 import { cartaAPdf, cvAPdf } from "./pdf";
-import { ErrorVacantes } from "./vacantes";
+import { ErrorVacantes, leerPreferencias, listarVacantes } from "./vacantes";
 
 export interface ArchivoBase64 {
   nombre: string;
@@ -200,4 +201,15 @@ export async function guardarAprendidas(usuario: string, items: unknown): Promis
   const recortadas = Object.fromEntries(Object.entries(todas).slice(-MAX_APRENDIDAS));
   await consulta(usuario, `update profiles set aprendidas_json = $2::jsonb, updated_at = now() where id = $1`, [usuario, JSON.stringify(recortadas)]);
   return Object.keys(nuevas).length;
+}
+
+/**
+ * Para el arranque diario de la extensión: las ligas de tu lista de hoy, en el mismo orden que ves en «Hoy». La
+ * extensión se queda solo con los formularios que sabe enviar y respeta su propio tope diario.
+ */
+export async function ligasDeHoy(usuario: string, ahora = new Date()): Promise<string[]> {
+  const [{ postulaciones }, vacantes, prefs] = await Promise.all([loadState(usuario), listarVacantes(usuario, "nueva"), leerPreferencias(usuario)]);
+  const conFreelance = prefs.fuentes.some(esFuenteFreelance);
+  const cola = armarCola(vacantes, postulaciones, { metaDiaria: prefs.metaDiaria, metaFreelance: conFreelance ? prefs.metaFreelance : 0, topePorFuente: prefs.topePorFuente }, ahora);
+  return cola.items.map((i) => i.vacante.urlPostular ?? i.vacante.url);
 }

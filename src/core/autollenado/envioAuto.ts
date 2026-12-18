@@ -6,6 +6,8 @@ import { escanear, verificar } from "./dom";
 export const TOPE_DIARIO = 10;
 /** Los primeros envíos los apruebas con un clic; después puedes activar el automático. */
 export const SUPERVISADAS = 5;
+/** Dónde guarda la extensión este estado (chrome.storage.local). */
+export const CLAVE_ENVIO = "envioAutomatico";
 
 export interface EstadoEnvio {
   auto: boolean;
