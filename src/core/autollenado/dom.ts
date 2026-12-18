@@ -1,4 +1,5 @@
 import { clasificar, elegirOpcion, idiomaDelFormulario, montoSalario, normalizarEtiqueta, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
+import { MARCA_IA } from "./respuestaIa";
 
 type Tipo = "texto" | "area" | "numero" | "fecha" | "select" | "radio" | "checkbox" | "archivo" | "combobox";
 
@@ -467,6 +468,8 @@ export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta:
     } else if (c.tipo === "combobox") valor = elegidoEn(c.el);
     else if (c.tipo !== "checkbox") valor = ((c.el as HTMLInputElement).value ?? "").trim();
     const clave = normalizarEtiqueta(c.etiqueta);
+    // Lo que escribió la IA y no corregiste habla de esta vacante: no se repite tal cual en la siguiente.
+    if (c.el.getAttribute(MARCA_IA) === valor) continue;
     if (valor && clave.length >= 4) out.push({ clave, etiqueta: c.etiqueta, valor: valor.slice(0, 2000) });
   }
   return out;

@@ -10,6 +10,8 @@ export const SUPERVISADAS = 5;
 export interface EstadoEnvio {
   auto: boolean;
   supervisadas: number;
+  /** Postulaciones con respuestas de la IA que ya aprobaste (ver SUPERVISADAS_IA). */
+  iaAprobadas: number;
   dia: string;
   enviadasHoy: number;
 }
@@ -19,6 +21,7 @@ export function estadoDeHoy(guardado: Partial<EstadoEnvio> | undefined, ahora = 
   return {
     auto: guardado?.auto ?? false,
     supervisadas: guardado?.supervisadas ?? 0,
+    iaAprobadas: guardado?.iaAprobadas ?? 0,
     dia,
     enviadasHoy: guardado?.dia === dia ? (guardado.enviadasHoy ?? 0) : 0,
   };
