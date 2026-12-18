@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { sanitizarRespuestas } from "../perfil/respuestas";
-import { clasificar, type DatosAutollenado } from "./campos";
-import { capturarRespuestas, llenarFormulario, parecePostulacionEnviada, verificar } from "./dom";
+import { clasificar, montoSalario, type DatosAutollenado } from "./campos";
+import { capturarRespuestas, elegirListas, llenarFormulario, parecePostulacionEnviada, verificar } from "./dom";
 
 const HOY = new Date(2026, 8, 28);
 
@@ -182,6 +182,110 @@ describe("reconocer la vacante por la URL del formulario", () => {
     expect(claveDePostulacion("https://jobs.ashbyhq.com/supabase/23c9ce7e-6b7b-4316-8f00-8f318e902441/application")).toBe("ashby:23c9ce7e-6b7b-4316-8f00-8f318e902441");
     expect(claveDePostulacion("https://empresa.com/empleos/123/apply/")).toBe("url:empresa.com/empleos/123");
     expect(clavesDeVacante({ fuente: "greenhouse", idExterno: "wizeline/7027885", url: "https://job-boards.greenhouse.io/wizeline/jobs/7027885" })).toContain("greenhouse:7027885");
+  });
+});
+
+/**
+ * Imitación mínima del react-select de Greenhouse visto en el formulario de Clara: abre solo con el botón apretado en
+ * `mousedown` (un `click()` suelto no lo abre), su menú vive fuera del campo y lo elegido aparece en «single-value».
+ */
+function reactSelect(id: string, etiqueta: string) {
+  return `
+    <div class="field">
+      <label id="${id}-label" for="${id}">${etiqueta}*</label>
+      <div class="select-shell"><div class="select__container"><div class="select__control">
+        <div class="select__value-container"><input id="${id}" class="select__input" role="combobox" aria-labelledby="${id}-label" aria-expanded="false" aria-required="true"></div>
+        <div class="select__indicators"><button type="button" aria-label="Toggle flyout">v</button></div>
+      </div></div></div>
+    </div>`;
+}
+
+function activar(id: string, opciones: string[]) {
+  const input = document.getElementById(id) as HTMLInputElement;
+  const control = input.closest(".select__control") as HTMLElement;
+  const cerrar = () => {
+    document.getElementById(`react-select-${id}-listbox`)?.remove();
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-controls");
+  };
+  control.querySelector("button")?.addEventListener("mousedown", (e) => {
+    if (e.buttons !== 1) return;
+    if (input.getAttribute("aria-expanded") === "true") return cerrar();
+    const menu = document.createElement("div");
+    menu.id = `react-select-${id}-listbox`;
+    menu.setAttribute("role", "listbox");
+    opciones.forEach((t, n) => {
+      const o = document.createElement("div");
+      o.id = `react-select-${id}-option-${n}`;
+      o.setAttribute("role", "option");
+      o.textContent = t;
+      o.addEventListener("click", () => {
+        const v = document.createElement("div");
+        v.className = "select__single-value";
+        v.textContent = t;
+        control.querySelector(".select__value-container")?.prepend(v);
+        cerrar();
+      });
+      menu.append(o);
+    });
+    document.body.append(menu);
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-controls", menu.id);
+  });
+}
+
+const elegido = (id: string) => document.getElementById(id)?.closest(".select__control")?.querySelector(".select__single-value")?.textContent;
+const INGLES_CLARA = ["A1 Beginner", "A2 Elementary", "B1 Intermediate", "B2 Upper-Intermediate", "C1 Advanced: fluent and spontaneous", "C2 Proficient: near-native"];
+
+describe("listas a la medida de Greenhouse (formulario de Clara)", () => {
+  beforeEach(() => {
+    document.body.innerHTML = `
+      <form>
+        ${reactSelect("question_10", "English Level")}
+        ${reactSelect("question_11", "Currency")}
+        <label for="question_12">Please share your monthly salary expectation*</label><input id="question_12" name="question_12" required>
+        <ul><li class="iti__country" role="option">Mexico (México)</li></ul>
+      </form>`;
+    activar("question_10", INGLES_CLARA);
+  });
+
+  it("elige tu nivel de inglés y tu moneda, sin tocar la lista de países del teléfono, y el sueldo va solo en número", async () => {
+    activar("question_11", ["MXN", "BRL", "COP", "USD", "ARS", "Other"]);
+    llenarFormulario(document, datos(), {}, HOY);
+    expect(valor("#question_12")).toBe("55000");
+    expect(await elegirListas(document, datos(), 300)).toBe(2);
+    expect(elegido("question_10")).toBe("C1 Advanced: fluent and spontaneous");
+    expect(elegido("question_11")).toBe("MXN");
+    expect(verificar(document)).toEqual([]);
+  });
+
+  it("si ninguna opción es la tuya, cierra la lista sin elegir y la deja marcada", async () => {
+    activar("question_11", ["BRL", "COP", "USD"]);
+    expect(await elegirListas(document, datos(), 300)).toBe(1);
+    expect(elegido("question_11")).toBeUndefined();
+    expect(document.getElementById("question_11")?.getAttribute("aria-expanded")).toBe("false");
+    expect(verificar(document).map((c) => c.etiqueta)).toEqual(["Currency", "Please share your monthly salary expectation"]);
+  });
+});
+
+describe("moneda y sueldo", () => {
+  it("«Currency» es la moneda; «expectation in local currency» sigue siendo el monto", () => {
+    expect(clasificar("Currency")).toBe("moneda");
+    expect(clasificar("Salary currency")).toBe("moneda");
+    expect(clasificar("What is your salary expectation in your local currency?")).toBe("salario");
+  });
+
+  it("solo números y en el periodo que pide la pregunta", () => {
+    document.body.innerHTML = `<form><label for="s">Annual salary expectation (numbers only)</label><input id="s" name="s"></form>`;
+    llenarFormulario(document, datos(), {}, HOY);
+    expect(valor("#s")).toBe("660000");
+    expect(montoSalario(datos(), "Expected monthly salary")).toBe("55000");
+  });
+
+  it("sin campo de moneda ni «solo números», el sueldo se escribe completo", () => {
+    document.body.innerHTML = `<form><label for="s">Salary expectations</label><input id="s" name="s"></form>`;
+    llenarFormulario(document, datos(), {}, HOY);
+    expect(valor("#s")).toBe("55,000 MXN per month");
   });
 });
 

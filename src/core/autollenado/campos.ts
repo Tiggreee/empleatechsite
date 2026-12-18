@@ -21,6 +21,7 @@ export type Campo =
   | "empresaActual"
   | "puestoActual"
   | "salario"
+  | "moneda"
   | "fechaInicio"
   | "patrocinio"
   | "autorizacion"
@@ -116,6 +117,9 @@ const REGLAS: [Campo, RegExp][] = [
   // «Carrera» sola también es «trayectoria» («cuéntanos de tu carrera»): solo cuando pregunta qué estudiaste.
   ["carrera", /\b(field of study|area of study|major|discipline|carrera universitaria|que carrera (estudiaste|cursaste)|nombre de la carrera|area de estudios?)\b/],
   ["escuela", /\b(school|university|college|alma mater|universidad|escuela|institucion educativa)\b/],
+  // Antes que «salario»: «Salary currency» pregunta la moneda, no el monto. «Salary expectation in local currency» sí
+  // pide el monto: la moneda solo cuenta si la pregunta no habla de cuánto.
+  ["moneda", /^(?!.*\b(expectations?|expected|how much|amount|cuanto|monto|pretension\w*|expectativa)\b).*\b(currency|moneda|divisa)\b/],
   ["salario", /\b(salary|compensation|pay expectations?|pretension\w*|expectativa salarial|sueldo|salario|remuneracion|rate expectations?)\b/],
   ["fechaInicio", /\b(start date|when can you start|earliest start|available to start|notice period|disponibilidad|fecha de (inicio|ingreso)|cuando (puedes|podrias) (empezar|iniciar))\b/],
   ["aniosExperiencia", /\b(years of (relevant |professional |work )?experience|how many years|anos de experiencia|cuantos anos)\b/],
@@ -224,6 +228,8 @@ export function valorTexto(campo: Campo, d: DatosAutollenado, idioma: IdiomaForm
       const periodo = idioma === "es" ? ETIQUETAS.periodo[s.periodo] : { mes: "per month", año: "per year", hora: "per hour" }[s.periodo];
       return `${s.monto.toLocaleString(idioma === "es" ? "es-MX" : "en-US")} ${s.moneda} ${periodo}`;
     }
+    case "moneda":
+      return r.salario?.moneda;
     case "fechaInicio":
       if (!r.disponibilidad) return undefined;
       return r.disponibilidad === "fecha" ? fechaDeInicio(r, hoy) : DISPONIBLE[idioma][r.disponibilidad];
@@ -246,6 +252,21 @@ export function valorTexto(campo: Campo, d: DatosAutollenado, idioma: IdiomaForm
     default:
       return undefined;
   }
+}
+
+const ANUAL = /\b(annual|annually|yearly|per year|a year|anual|al ano|por ano)\b/;
+const MENSUAL = /\b(monthly|per month|a month|mensual|al mes|por mes)\b/;
+
+/**
+ * Tu pretensión solo en número, para formularios que piden la moneda aparte o un campo numérico. Ajusta al periodo
+ * que dice la pregunta («monthly», «annual») para que el número no quede doce veces arriba o abajo.
+ */
+export function montoSalario(d: DatosAutollenado, etiqueta: string): string | undefined {
+  const s = d.respuestas.salario;
+  if (!s) return undefined;
+  const e = normalizarEtiqueta(etiqueta);
+  const monto = s.periodo === "mes" && ANUAL.test(e) ? s.monto * 12 : s.periodo === "año" && MENSUAL.test(e) ? s.monto / 12 : s.monto;
+  return String(Math.round(monto));
 }
 
 /** Sí/No para las preguntas cerradas. undefined = no lo sabemos. */
@@ -282,6 +303,13 @@ const NIVELES_INGLES: Record<string, RegExp> = {
   nativo: /(native|nativo|bilingual|bilingue|c2)/i,
 };
 
+/** Listas que escriben el nombre de la moneda en vez de su código. */
+const NOMBRES_MONEDA: Partial<Record<string, RegExp>> = {
+  MXN: /\b(mexican peso|peso mexicano|pesos mexicanos)\b/,
+  USD: /\b(us dollar|u s dollar|dolar estadounidense|dolares estadounidenses|dolares americanos)\b/,
+  EUR: /\b(euro|euros)\b/,
+};
+
 /** Índice de la opción a elegir en un select o grupo de radios; -1 si no sabemos cuál. */
 export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta: string, opciones: string[]): number {
   const aprendida = d.aprendidas[normalizarEtiqueta(etiqueta)];
@@ -305,6 +333,14 @@ export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta:
     }
     case "ingles":
       return r.nivelIngles ? opciones.findIndex((o) => NIVELES_INGLES[r.nivelIngles as string].test(o)) : -1;
+    case "moneda": {
+      const codigo = r.salario?.moneda;
+      if (!codigo) return -1;
+      const exacta = opciones.findIndex((o) => o.trim().toUpperCase() === codigo);
+      if (exacta >= 0) return exacta;
+      const nombre = NOMBRES_MONEDA[codigo];
+      return opciones.findIndex((o) => new RegExp(`\\b${codigo}\\b`, "i").test(o) || (nombre ? nombre.test(prep(o).folded) : false));
+    }
     case "paisResidencia": {
       if (!d.paisResidencia) return -1;
       const nombres = (["en", "es"] as const).map((l) => normalizarEtiqueta(nombrePais(d.paisResidencia, l) ?? ""));
