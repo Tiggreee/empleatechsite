@@ -1,4 +1,4 @@
-import { clasificar, elegirOpcion, idiomaDelFormulario, normalizarEtiqueta, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
+import { clasificar, elegirOpcion, idiomaDelFormulario, montoSalario, normalizarEtiqueta, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
 
 type Tipo = "texto" | "area" | "numero" | "fecha" | "select" | "radio" | "checkbox" | "archivo" | "combobox";
 
@@ -248,7 +248,13 @@ function adjuntar(input: HTMLInputElement, archivo: File): boolean {
   }
 }
 
-function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idioma: IdiomaForm, hoy: Date): boolean {
+/** «Salary (numbers only)»: la pregunta pide el monto sin texto. */
+const SOLO_NUMEROS = /\b(numbers? only|only numbers?|numeric|digits only|solo numeros|unicamente numeros|solamente numeros|sin (simbolos|comas|letras)|without (symbols|commas|letters))\b/;
+
+/**
+ * @param montoSolo el formulario pide la moneda en otro campo: el sueldo va solo en número.
+ */
+function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idioma: IdiomaForm, hoy: Date, montoSolo: boolean): boolean {
   switch (c.tipo) {
     case "archivo": {
       const archivo = c.campo === "cv" ? archivos.cv : c.campo === "carta" ? archivos.carta : undefined;
@@ -269,11 +275,13 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
     }
     case "checkbox":
     case "combobox":
-      // Casillas (a menudo aceptar términos) y listas desplegables a la medida quedan siempre para ti.
+      // Las casillas (a menudo aceptar términos) quedan siempre para ti; las listas a la medida se abren después, en
+      // `elegirSugerencias` y `elegirListas`, porque hay que esperar a que la página muestre sus opciones.
       return false;
     default: {
       const aprendida = d.aprendidas[normalizarEtiqueta(c.etiqueta)];
-      let v = aprendida ?? (c.campo ? valorTexto(c.campo, d, idioma, hoy) : undefined);
+      const soloMonto = c.campo === "salario" && aprendida === undefined && (montoSolo || c.tipo === "numero" || SOLO_NUMEROS.test(normalizarEtiqueta(c.etiqueta)));
+      let v = soloMonto ? montoSalario(d, c.etiqueta) : (aprendida ?? (c.campo ? valorTexto(c.campo, d, idioma, hoy) : undefined));
       if (v === undefined) return false;
       if (c.tipo === "numero") v = v.replace(/[^\d.]/g, "");
       if (c.tipo === "fecha" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -291,10 +299,11 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
 export function llenarFormulario(raiz: ParentNode, d: DatosAutollenado, archivos: Archivos, hoy = new Date()): ResultadoCampo[] {
   const controles = escanear(raiz);
   const idioma = idiomaDelFormulario(controles.map((c) => c.etiqueta));
+  const montoSolo = controles.some((c) => c.campo === "moneda");
   return controles.map((c) => {
     const base = { etiqueta: c.etiqueta, campo: c.campo, requerido: c.requerido };
     if (tieneValor(c)) return { ...base, estado: "ya-tenia" as const };
-    return { ...base, estado: llenarControl(c, d, archivos, idioma, hoy) ? ("llenado" as const) : ("pendiente" as const) };
+    return { ...base, estado: llenarControl(c, d, archivos, idioma, hoy, montoSolo) ? ("llenado" as const) : ("pendiente" as const) };
   });
 }
 
@@ -334,6 +343,76 @@ export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espe
     } else asignarValor(c.el, "");
   }
   return llenos;
+}
+
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Un clic como el de una persona. react-select (Greenhouse) no abre su menú con `click()` ni con teclas sintéticas:
+ * escucha la secuencia completa de puntero y ratón, con el botón apretado en `mousedown`.
+ */
+async function pulsar(el: HTMLElement) {
+  const V = (el.ownerDocument.defaultView ?? globalThis) as typeof globalThis;
+  const r = el.getBoundingClientRect();
+  const base = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+  const puntero = (tipo: string, buttons: number) => el.dispatchEvent(new (V.PointerEvent ?? V.MouseEvent)(tipo, { ...base, buttons, pointerType: "mouse", isPrimary: true }));
+  const raton = (tipo: string, buttons: number) => el.dispatchEvent(new V.MouseEvent(tipo, { ...base, buttons }));
+  puntero("pointerover", 0);
+  puntero("pointerenter", 0);
+  raton("mouseover", 0);
+  puntero("pointerdown", 1);
+  raton("mousedown", 1);
+  await esperar(50);
+  puntero("pointerup", 0);
+  raton("mouseup", 0);
+  raton("click", 0);
+}
+
+/** Lo que abre la lista de un react-select: el botón «Toggle flyout» de Greenhouse o, si no hay, el control entero. */
+function abridorDe(el: HTMLElement): HTMLElement | null {
+  const control = el.closest<HTMLElement>("[class*='control']");
+  return control?.parentElement?.querySelector<HTMLElement>("button[aria-label*='flyout' i]") ?? control;
+}
+
+const OPCION = "[role='option'], [id*='-option-']";
+
+/**
+ * Listas desplegables a la medida (react-select de Greenhouse: nivel de inglés, moneda, sí o no): abre cada una que
+ * sabemos contestar, lee sus opciones y elige la tuya. Si ninguna corresponde, la cierra sin elegir. Devuelve cuántas llenó.
+ */
+export async function elegirListas(doc: Document, d: DatosAutollenado, espera = 3000): Promise<number> {
+  let llenas = 0;
+  for (const c of escanear(doc)) {
+    if (c.tipo !== "combobox" || tieneValor(c)) continue;
+    if (!c.campo && d.aprendidas[normalizarEtiqueta(c.etiqueta)] === undefined) continue;
+    const abridor = abridorDe(c.el);
+    if (!abridor) continue;
+    // Otras listas de la página (los países del teléfono) siempre están ahí: solo cuentan las opciones de esta.
+    const previas = new Set(doc.querySelectorAll(OPCION));
+    const propias = () => {
+      const lista = doc.getElementById(c.el.getAttribute("aria-controls") ?? "");
+      const todas = Array.from((lista ?? doc).querySelectorAll<HTMLElement>(OPCION));
+      return lista ? todas : todas.filter((o) => !previas.has(o));
+    };
+    await pulsar(abridor);
+    let opciones: HTMLElement[] = [];
+    for (let t = 0; !opciones.length && t < espera; t += 150) {
+      await esperar(150);
+      opciones = propias();
+    }
+    const i = elegirOpcion(c.campo, d, c.etiqueta, opciones.map((o) => texto(o)));
+    if (i >= 0) {
+      opciones[i].click();
+      await esperar(50);
+      if (tieneValor(c)) {
+        llenas++;
+        continue;
+      }
+    }
+    if (c.el.getAttribute("aria-expanded") === "true") await pulsar(abridor);
+    c.el.blur();
+  }
+  return llenas;
 }
 
 /** Lo elegido en un buscador: en el propio campo o, en los de Greenhouse, en una etiqueta a un lado. */
