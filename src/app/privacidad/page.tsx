@@ -78,6 +78,12 @@ export default function PrivacidadPage() {
           (127.0.0.1) o la IA integrada de Chrome. A esa IA le pasa tu CV, la vacante y la pregunta; nada de eso sale de tu equipo. Si no tienes ninguna, esas
           preguntas las contestas tú.
         </p>
+        <p>
+          Con el envío automático encendido, la extensión abre sola tu lista del día una vez al día, a partir de las 9:00 (el permiso «alarms» solo sirve para
+          eso). Cada noche {APP_NAME} te manda a tu propio correo un resumen: qué postulaciones salieron, a qué hora, cómo (solas, aprobadas por ti o a mano, con
+          o sin respuestas de tu IA) y cuáles se trabaron. Para eso guarda en tu perfil la dirección, la empresa, el puesto y el motivo de cada envío o
+          formulario trabado.
+        </p>
       </Seccion>
 
       <Seccion titulo="Lo que declaramos en la Chrome Web Store">
@@ -112,7 +118,7 @@ export default function PrivacidadPage() {
       <Seccion titulo="Con quién se comparten">
         <p>
           Con nadie. Quien entra con Google se autentica en Google, que confirma la identidad. Los únicos servicios que los alojan son la base de datos (Neon) y el hospedaje (Vercel), que los guardan y los sirven para {APP_NAME} y no
-          los usan para nada más. Los datos de una postulación llegan a una empresa solo cuando se envía su formulario, por ti o por el envío que tú aprobaste o activaste.
+          los usan para nada más. El resumen de cada noche sale por el servidor de correo de {APP_NAME} solo hacia tu propio correo. Los datos de una postulación llegan a una empresa solo cuando se envía su formulario, por ti o por el envío que tú aprobaste o activaste.
         </p>
       </Seccion>
 
@@ -133,6 +139,8 @@ export default function PrivacidadPage() {
           When you click «Guardar CV en Word», it saves that CV to a dated folder inside your Downloads folder and deletes only CVs it saved there more than a
           day ago (the &quot;downloads&quot; permission); it never reads or touches any other file. For open-ended form questions it may use an AI that runs on
           your own computer (Ollama at 127.0.0.1, or Chrome&apos;s built-in AI): it passes your CV, the job and the question to it, and none of that leaves your device.
+          With auto-send on, it opens your daily list once a day from 9:00 (the &quot;alarms&quot; permission is used only for that), and every night your {APP_NAME}
+          emails you, and only you, a summary of what was sent, when, how, and which forms got stuck.
           No data is sold, shared, or used for advertising; there are no analytics or third-party cookies. Data categories handled: personally identifiable
           information (profile used to fill forms), authentication information (connection token), web history (only the URL and title of the application
           page you submit), user activity (only the click on that form&apos;s submit button) and website content (form questions, your answers to new

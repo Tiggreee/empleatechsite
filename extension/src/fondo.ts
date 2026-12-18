@@ -2,7 +2,7 @@
  * Service worker de la extensión: el único que habla con tu instalación de EmpleaTech. Las páginas de los ATS nunca
  * ven tu perfil completo; solo reciben lo que la extensión escribe en sus campos.
  */
-import { TOPE_DIARIO, urlDelFormulario } from "@/core/autollenado/envioAuto";
+import { CLAVE_ENVIO, estadoDeHoy, TOPE_DIARIO, urlDelFormulario, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { carpetaDelDia, esCvViejo, nombreSeguroDocx } from "@/core/documentos/carpetaCv";
 import { baseDeLaApp, tokenDeLaApp } from "./config";
 
@@ -25,6 +25,7 @@ type Mensaje =
   | { tipo: "postular-lista"; urls?: unknown }
   | { tipo: "en-cola" }
   | { tipo: "cola-enviada" }
+  | { tipo: "trabada" }
   | { tipo: "quedan" }
   | { tipo: "ir-a-mi-lista" }
   | { tipo: "redactar"; sistema?: unknown; usuario?: unknown }
@@ -106,26 +107,60 @@ async function guardarCv(nombre: unknown, base64: unknown): Promise<{ ruta: stri
   return { ruta, borrados };
 }
 
-/** La lista del día se recorre de una en una: la siguiente se abre al enviar la actual o al cerrar su pestaña. */
+/**
+ * La lista del día se recorre de una en una: la siguiente se abre al enviar la actual o al cerrar su pestaña.
+ * `enFondo`: la abrió el arranque diario, no tú. Sus pestañas no te quitan la que estás usando, y una que se traba se
+ * queda abierta para ti mientras la lista sigue con la siguiente.
+ */
 interface ColaDeEnvio {
   urls: string[];
   pestana?: number;
+  enFondo?: boolean;
 }
 
 const leerCola = async () => ((await chrome.storage.session.get("cola")).cola ?? { urls: [] }) as ColaDeEnvio;
 
-async function abrirSiguiente(urls: string[]) {
+async function abrirSiguiente(urls: string[], enFondo = false) {
   const [url, ...resto] = urls;
-  const pestana = url ? (await chrome.tabs.create({ url, active: true })).id : undefined;
-  await chrome.storage.session.set({ cola: { urls: resto, pestana } });
+  const pestana = url ? (await chrome.tabs.create({ url, active: !enFondo })).id : undefined;
+  await chrome.storage.session.set({ cola: { urls: resto, pestana, enFondo } });
 }
 
-async function avanzarSi(tabId: number | undefined) {
+async function avanzarSi(tabId: number | undefined, soloEnFondo = false) {
   const cola = await leerCola();
-  if (tabId !== undefined && cola.pestana === tabId) await abrirSiguiente(cola.urls);
+  if (tabId === undefined || cola.pestana !== tabId || (soloEnFondo && !cola.enFondo)) return;
+  await abrirSiguiente(cola.urls, cola.enFondo);
 }
 
 chrome.tabs.onRemoved.addListener((tabId) => void avanzarSi(tabId));
+
+/**
+ * Arranque diario: con el envío automático encendido, tu lista de hoy se abre sola una vez al día, a partir de las
+ * 9:00, en cuanto Chrome esté abierto. Lo que pase queda en el correo de la noche.
+ */
+const ARRANQUE = "arranque-diario";
+const HORA_ARRANQUE = 9;
+
+async function arrancarSiToca(ahora = new Date()) {
+  if (ahora.getHours() < HORA_ARRANQUE) return;
+  const guardado = await chrome.storage.local.get([CLAVE_ENVIO, "ultimoArranque"]);
+  const estado = estadoDeHoy(guardado[CLAVE_ENVIO] as Partial<EstadoEnvio> | undefined, ahora);
+  if (!estado.auto || guardado.ultimoArranque === estado.dia || estado.enviadasHoy >= TOPE_DIARIO) return;
+  // Si ya estás recorriendo una lista, no se abre otra encima.
+  if ((await leerCola()).pestana !== undefined) return;
+  await chrome.storage.local.set({ ultimoArranque: estado.dia });
+  const { urls } = (await pedir("/api/autollenado?lista=hoy")) as { urls: unknown[] };
+  const formularios = urls.flatMap((u) => (typeof u === "string" ? (urlDelFormulario(u) ?? []) : [])).slice(0, TOPE_DIARIO - estado.enviadasHoy);
+  if (formularios.length) await abrirSiguiente(formularios, true);
+}
+
+void chrome.alarms.get(ARRANQUE).then(async (a) => {
+  if (!a) await chrome.alarms.create(ARRANQUE, { delayInMinutes: 1, periodInMinutes: 30 });
+});
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name === ARRANQUE) void arrancarSiToca().catch(() => undefined);
+});
+chrome.runtime.onStartup.addListener(() => void arrancarSiToca().catch(() => undefined));
 
 /**
  * Clic en el icono: activa el autollenado en cualquier sitio. `activeTab` da acceso solo a esa pestaña y solo por tu
@@ -183,6 +218,11 @@ chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
   }
   if (msg.tipo === "cola-enviada") {
     void avanzarSi(remitente.tab?.id).then(() => responder({ ok: true }));
+    return true;
+  }
+  if (msg.tipo === "trabada") {
+    // Solo en la lista del arranque diario: la trabada se queda abierta para ti y la lista sigue.
+    void avanzarSi(remitente.tab?.id, true).then(() => responder({ ok: true }));
     return true;
   }
   if (msg.tipo === "quedan") {

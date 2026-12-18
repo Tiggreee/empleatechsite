@@ -4,7 +4,7 @@
  */
 import { idiomaDelFormulario, type DatosAutollenado } from "@/core/autollenado/campos";
 import { asignarValor, capturarRespuestas, elegirListas, elegirSugerencias, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
-import { decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { CLAVE_ENVIO, decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { MARCA_IA, SUPERVISADAS_IA, fuentesDe, pedidoPara, preguntasAbiertas, respuestaValida, type PedidoIa, type VacanteIa } from "@/core/autollenado/respuestaIa";
 import { claveDePostulacion } from "@/core/autollenado/url";
 import type { ModoEnvio } from "@/core/reporte/reporteDiario";
@@ -24,7 +24,6 @@ interface Respuesta {
 
 const PENDIENTE = "empleatech-envio";
 const MIN_CAMPOS = 3;
-const CLAVE_ENVIO = "envioAutomatico";
 const CLAVE_BITACORA = "bitacoraEnvios";
 const ESPERA_MS = 8000;
 
@@ -147,10 +146,12 @@ async function ofrecerEnvio(p: Panel) {
   }
   const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
   if (conRespuestasIa() && estado.iaAprobadas < SUPERVISADAS_IA) {
+    void avisarTrabada("Espera tu aprobación: lleva respuestas escritas por tu IA.");
     p.agregar(`<p class="ok">Listo para enviar. La IA escribió las respuestas en amarillo: léelas antes (${estado.iaAprobadas + 1} de ${SUPERVISADAS_IA} revisadas). ${hoy}</p>`);
     return p.boton("Aprobar y enviar", () => void enviar(p, true));
   }
   if (estado.supervisadas < SUPERVISADAS) {
+    void avisarTrabada("Espera tu aprobación: de las primeras que revisas tú.");
     p.agregar(`<p class="ok">Listo para enviar. Revísalo (${estado.supervisadas + 1} de ${SUPERVISADAS} supervisadas). ${hoy}</p>`);
     return p.boton("Aprobar y enviar", () => void enviar(p, true));
   }
@@ -203,6 +204,7 @@ async function avisarTrabada(motivo: string) {
   if (trabadaAvisada || !(await (enCola ?? Promise.resolve(false)))) return;
   trabadaAvisada = true;
   await mensaje({ tipo: "evento", cuerpo: { tipo: "trabada", url: location.href, empresa: vacanteActual?.empresa, puesto: vacanteActual?.titulo ?? document.title, motivo } }).catch(() => undefined);
+  await mensaje({ tipo: "trabada" }).catch(() => undefined);
 }
 
 function revisar(p: Panel, llenados: number) {
