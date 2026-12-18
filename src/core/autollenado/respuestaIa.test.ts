@@ -100,4 +100,12 @@ describe("respuesta válida", () => {
     expect(respuestaValida("As a Senior Backend Engineer at vmDev, I have led complex technical initiatives end to end.", fuentes)).toBeNull();
     expect(respuestaValida("At Telvista I grew agent sales by 65% while leading a large bilingual team.", fuentes)).toBeNull();
   });
+
+  it("si la pregunta es de IA, la respuesta tiene que hablar de IA (lo que contestó Gemini Nano no cuenta)", () => {
+    const deNano = "I have built StockReserv, an event-driven inventory reservation platform with Spring Kafka and PostgreSQL.";
+    const preguntaIa = { ...fuentes, pregunta: "Tell us about something concrete you have built or worked on with AI. Share a link if available:" };
+    expect(respuestaValida(deNano, preguntaIa)).toBeNull();
+    expect(respuestaValida(deNano, { ...fuentes, pregunta: "Tell us about a project you are proud of." })).not.toBeNull();
+    expect(respuestaValida("I hold the Oracle AI Foundations Associate certification from 2026, my most direct work with AI so far.", preguntaIa)).not.toBeNull();
+  });
 });
