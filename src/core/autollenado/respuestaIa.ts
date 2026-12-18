@@ -68,6 +68,8 @@ export interface Fuentes {
   cv: string;
   /** La vacante (puesto, empresa y descripción): solo para hablar de la empresa. */
   vacante: string;
+  /** La pregunta del formulario: la respuesta tiene que tratar de lo que pregunta. */
+  pregunta?: string;
 }
 
 const plano = (s: string) => s.toLowerCase().replace(/[\u2013\u2014]/g, "-").replace(/\s+/g, " ");
@@ -87,9 +89,18 @@ function inventa(t: string, f: Fuentes): boolean {
   return false;
 }
 
+/** Preguntas sobre inteligencia artificial y respuestas que de verdad hablan de ella. */
+const TEMA_IA = /\b(ai|a\.i\.|artificial intelligence|machine learning|llms?|gen ?ai|inteligencia artificial|ia|aprendizaje automático)\b/i;
+
 /**
- * La respuesta limpia, o null si no debe escribirse: falta información, es plantilla, no tiene medida razonable o
- * afirma algo que no está en tus fuentes.
+ * Si te preguntan por IA, la respuesta tiene que hablar de IA. Visto con la IA de Chrome (Gemini Nano): a «cuéntanos
+ * algo que hayas hecho con IA» contestó con un proyecto que no usa IA. No es mentira, pero no contesta: mejor tú.
+ */
+const evadeElTema = (t: string, f: Fuentes) => !!f.pregunta && TEMA_IA.test(f.pregunta) && !TEMA_IA.test(t);
+
+/**
+ * La respuesta limpia, o null si no debe escribirse: falta información, es plantilla, no tiene medida razonable,
+ * afirma algo que no está en tus fuentes o no contesta lo que se pregunta.
  */
 export function respuestaValida(crudo: string, fuentes?: Fuentes): string | null {
   const t = crudo
@@ -99,11 +110,12 @@ export function respuestaValida(crudo: string, fuentes?: Fuentes): string | null
     .trim();
   if (!t || t.includes(SIN_DATOS) || t.length < 40 || t.length > 1500) return null;
   if (MALA.test(t)) return null;
-  return fuentes && inventa(t, fuentes) ? null : t;
+  return fuentes && (inventa(t, fuentes) || evadeElTema(t, fuentes)) ? null : t;
 }
 
 /** Las fuentes contra las que se revisa cada respuesta. */
-export const fuentesDe = (d: DatosAutollenado, vacante: VacanteIa | undefined): Fuentes => ({
+export const fuentesDe = (d: DatosAutollenado, vacante: VacanteIa | undefined, pregunta?: string): Fuentes => ({
   cv: d.cvTexto ?? "",
   vacante: vacante ? `${vacante.titulo} ${vacante.empresa} ${vacante.descripcion ?? ""}` : "",
+  pregunta,
 });

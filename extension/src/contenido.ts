@@ -106,7 +106,7 @@ async function responderAbiertas(p: Panel, r: Respuesta): Promise<number> {
     p.mostrar(`<p>Escribiendo con tu IA la respuesta ${i + 1} de ${abiertas.length}…</p>`);
     const pedido = pedidoPara(c.etiqueta, r.datos, r.vacante, idioma);
     const texto = await mensaje<string>({ tipo: "redactar", ...pedido }).catch(() => redactarEnChrome(pedido).catch(() => ""));
-    const valida = respuestaValida(texto, fuentesDe(r.datos, r.vacante));
+    const valida = respuestaValida(texto, fuentesDe(r.datos, r.vacante, c.etiqueta));
     if (!valida) continue;
     asignarValor(c.el, valida);
     c.el.setAttribute(MARCA_IA, valida);
