@@ -63,6 +63,13 @@ export function pedidoPara(pregunta: string, d: DatosAutollenado, vacante: Vacan
 const MALA =
   /\[[^\]]*\]|\{[^}]*\}|<[^>]+>|lorem ipsum|as an ai|language model|como (una )?ia|modelo de lenguaje|i (do not|don.?t) have (enough |any )?(information|experience|details)|i have not (worked|built|had)|no tengo (suficiente |ninguna )?(informacion|información|experiencia)|no he (trabajado|construido)/i;
 
+/**
+ * Respuestas que te restan: arrancan negando lo que se pregunta o hablan de «tu CV» en tercera persona. Visto en la
+ * evaluación (evaluacion/README.md): a «describe tu experiencia con pruebas automatizadas» llama3.1 abrió con «I have no
+ * direct experience…» aunque tu CV tiene JUnit, Vitest y una prueba de carrera. Mejor que esa pregunta quede para ti.
+ */
+const TE_RESTA = /^i (have no|do not have|don.?t have) (direct |any |prior )?(experience|information)|\b(the|my) (provided )?cv\b/i;
+
 export interface Fuentes {
   /** Tu CV en texto: lo único que vale para hablar de ti. */
   cv: string;
@@ -109,7 +116,7 @@ export function respuestaValida(crudo: string, fuentes?: Fuentes): string | null
     .replace(/^["'“”]+|["'“”]+$/g, "")
     .trim();
   if (!t || t.includes(SIN_DATOS) || t.length < 40 || t.length > 1500) return null;
-  if (MALA.test(t)) return null;
+  if (MALA.test(t) || TE_RESTA.test(t)) return null;
   return fuentes && (inventa(t, fuentes) || evadeElTema(t, fuentes)) ? null : t;
 }
 
