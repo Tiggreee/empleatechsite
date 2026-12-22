@@ -44,6 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <a href="/privacidad" className="uppercase tracking-widest underline underline-offset-4 hover:text-texto">
                 Privacidad
               </a>
+              {" · "}
+              <a href="/terminos" className="uppercase tracking-widest underline underline-offset-4 hover:text-texto">
+                Términos
+              </a>
             </p>
           </footer>
         </DatosProvider>

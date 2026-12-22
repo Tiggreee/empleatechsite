@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { APP_NAME } from "@/config/app";
+import { APP_NAME, RESPONSABLE } from "@/config/app";
 
 export const metadata: Metadata = {
   title: "Privacidad",
   description: `Qué datos usa ${APP_NAME} y su extensión de Chrome, dónde se guardan y con quién se comparten (con nadie).`,
 };
 
-const ACTUALIZADA = "14 de diciembre de 2026";
+const ACTUALIZADA = "22 de diciembre de 2026";
 
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -149,8 +149,32 @@ export default function PrivacidadPage() {
         </p>
       </Seccion>
 
-      <Seccion titulo="Contacto">
-        <p>Dudas o solicitudes sobre tus datos: escribe al correo de contacto del desarrollador que aparece en la ficha de {APP_NAME} en la Chrome Web Store.</p>
+      <Seccion titulo="Responsable y tus derechos">
+        <p>
+          El responsable de tus datos personales es {RESPONSABLE.nombre}, con domicilio en {RESPONSABLE.lugar}. Contacto para todo lo relacionado con tus datos:{" "}
+          <a href={`mailto:${RESPONSABLE.correo}`} className="font-semibold text-texto underline underline-offset-4">
+            {RESPONSABLE.correo}
+          </a>
+          .
+        </p>
+        <p>
+          Tus datos se usan para darte el servicio que pides (buscar vacantes, preparar y enviar tus postulaciones), que es su única finalidad. No hay finalidades
+          secundarias como publicidad o perfiles comerciales.
+        </p>
+        <p>
+          Puedes pedir en cualquier momento <strong>acceso</strong> a tus datos, su <strong>rectificación</strong>, su <strong>cancelación</strong> u{" "}
+          <strong>oponerte</strong> a su uso (derechos ARCO), y <strong>revocar tu consentimiento</strong>. Casi todo lo puedes hacer tú desde la app; si no, escribe
+          a ese correo desde la cuenta con la que entras, diciendo qué pides. Se te responde en un máximo de 20 días hábiles y, si procede, se cumple en los 15 días
+          hábiles siguientes.
+        </p>
+        <p>Si este aviso cambia, la nueva versión se publica en esta misma página con su fecha arriba.</p>
+        <p>
+          Al usar {APP_NAME} aceptas este aviso y los{" "}
+          <a href="/terminos" className="font-semibold text-texto underline underline-offset-4">
+            términos de uso
+          </a>
+          .
+        </p>
       </Seccion>
     </main>
   );
