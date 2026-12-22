@@ -8,3 +8,6 @@ export const APP_PROFILE_NAME = "Perfil principal";
 
 /** Ficha de la extensión en la Chrome Web Store; con null, Autollenado explica cómo cargarla desde la carpeta. */
 export const URL_EXTENSION_TIENDA: string | null = "https://chromewebstore.google.com/detail/lieobaefblcocglmfcgnjlljifnmaclb";
+
+/** Responsable de los datos personales (aviso de privacidad y términos). */
+export const RESPONSABLE = { nombre: "Victor Manuel Salgado Luna", correo: "tiggreee@vmdev.lat", lugar: "Morelia, Michoacán, México" } as const;
