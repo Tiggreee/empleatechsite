@@ -28,3 +28,8 @@ extension/tienda/*.webm
 
 # Vercel (enlace local del proyecto)
 /.vercel
+
+# Evaluación de la IA: vacantes bajadas y código empaquetado
+/evaluacion/.cache/
+/evaluacion/cv.txt
+/evaluacion/resultados.json

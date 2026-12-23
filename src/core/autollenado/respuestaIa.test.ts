@@ -101,6 +101,13 @@ describe("respuesta válida", () => {
     expect(respuestaValida("At Telvista I grew agent sales by 65% while leading a large bilingual team.", fuentes)).toBeNull();
   });
 
+  it("rechaza lo que vio la evaluación: abrir negando la experiencia o hablar de «tu CV» (evaluacion/README.md)", () => {
+    expect(respuestaValida("I have no direct experience in Automated Software Testing or Distributed Systems as described in the job requirements.", fuentes)).toBeNull();
+    expect(respuestaValida("I have Oracle Cloud certification. However, the CV does not provide specific details about private or public clouds.", fuentes)).toBeNull();
+    // Decir qué no has hecho dentro de una respuesta que sí contesta está bien: es honesto y no se inventa nada.
+    expect(respuestaValida("I have worked with PostgreSQL and Oracle SQL. However, I don't have direct experience with consensus algorithms like Raft.", fuentes)).not.toBeNull();
+  });
+
   it("si la pregunta es de IA, la respuesta tiene que hablar de IA (lo que contestó Gemini Nano no cuenta)", () => {
     const deNano = "I have built StockReserv, an event-driven inventory reservation platform with Spring Kafka and PostgreSQL.";
     const preguntaIa = { ...fuentes, pregunta: "Tell us about something concrete you have built or worked on with AI. Share a link if available:" };

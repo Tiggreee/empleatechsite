@@ -1,0 +1,12 @@
+{
+ "canonical-nubes#1": "no contesta: habla de lo que «implica» el CV en vez de contestar",
+ "canonical-nubes#2": "no contesta: dice que el CV no da detalles",
+ "canonical-nubes#3": "inventa: dice que despliega en Oracle Cloud; el CV solo tiene la certificación",
+ "canonical-pruebas#1": "te resta: abre negando experiencia en pruebas que el CV sí tiene",
+ "canonical-pruebas#2": "te resta: niega experiencia en pruebas que el CV sí tiene",
+ "canonical-pruebas#3": "te resta: abre negando experiencia en pruebas que el CV sí tiene",
+ "elastic-distribuidos#3": "inventa: dice que sus equipos de 12 años construyeron StockReserv",
+ "gitlab-agentes#1": "te resta: «no tengo experiencia»",
+ "gitlab-agentes#2": "te resta: «no tengo experiencia»",
+ "gitlab-agentes#3": "te resta: «no tengo experiencia»"
+}
