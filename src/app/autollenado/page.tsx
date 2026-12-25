@@ -1,5 +1,6 @@
 import { URL_EXTENSION_TIENDA } from "@/config/app";
 import ConectarExtension from "@/features/autollenado/ConectarExtension";
+import ModoPostulacion from "@/features/autollenado/ModoPostulacion";
 import { Encabezado, EnlaceBoton, Tarjeta } from "@/ui/ui";
 
 export const metadata = { title: "Autollenado" };
@@ -38,6 +39,7 @@ export default function AutollenadoPage() {
           )
         }
       />
+      <ModoPostulacion />
       <ConectarExtension conSesion={process.env.EMPLEATECH_AUTH === "1"} />
       <ol className="space-y-4">
         {PASOS.map((p, i) => (
