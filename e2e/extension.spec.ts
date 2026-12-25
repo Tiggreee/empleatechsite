@@ -190,6 +190,27 @@ test.describe("Extensión de Chrome", () => {
     expect(await sw.evaluate(() => chrome.storage.local.get(["base", "token"]))).toEqual({ base: origen, token: "" });
   });
 
+  test("elige el modo de postulación desde la app y la extensión lo guarda", async ({ baseURL }) => {
+    contexto = await chromium.launchPersistentContext(path.join(os.tmpdir(), `empleatech-ext-${Date.now()}`), {
+      channel: "chromium",
+      args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+    });
+    const sw = contexto.serviceWorkers()[0] ?? (await contexto.waitForEvent("serviceworker"));
+    await sw.evaluate((b) => chrome.storage.local.set({ base: b }), baseURL as string);
+
+    const app = await contexto.newPage();
+    await app.goto(`${baseURL}/autollenado`);
+    // Por defecto, la recomendada «Yo reviso y envío» queda activa.
+    await expect(app.getByRole("button", { name: /Yo reviso y envío/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(app.getByRole("button", { name: /Postula por mí/ })).toHaveAttribute("aria-pressed", "false");
+
+    // Elegir el automático lo guarda en la extensión; recargar la app lo muestra activo (vino de la extensión).
+    await app.getByRole("button", { name: /Postula por mí/ }).click();
+    await expect.poll(() => sw.evaluate(() => chrome.storage.local.get("envioAutomatico"))).toMatchObject({ envioAutomatico: { auto: true } });
+    await app.reload();
+    await expect(app.getByRole("button", { name: /Postula por mí/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   test("sin la extensión, Autollenado dice cómo instalarla en vez de mostrar el botón", async ({ page }) => {
     await page.goto("/autollenado");
     await expect(page.getByText("No vemos la extensión en este navegador.", { exact: false })).toBeVisible();

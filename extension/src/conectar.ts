@@ -44,6 +44,15 @@ window.addEventListener("message", (e: MessageEvent) => {
     });
     return;
   }
+  if (d.tipo === "modo") {
+    // Leer el modo (auto undefined) o cambiarlo. La extensión guarda la elección y responde con el modo vigente.
+    const { auto } = e.data as { auto?: unknown };
+    enviar({ tipo: "modo", auto: typeof auto === "boolean" ? auto : undefined }, (r: { ok: boolean; datos?: { auto: boolean; supervisadas: number }; error?: string } | undefined) => {
+      const error = chrome.runtime.lastError ? "La extensión se actualizó: recarga esta página." : r?.ok ? undefined : (r?.error ?? "La extensión no respondió.");
+      window.postMessage({ fuente: EXTENSION, tipo: "modo", ok: !error, auto: r?.datos?.auto, supervisadas: r?.datos?.supervisadas, error }, location.origin);
+    });
+    return;
+  }
   if (d.tipo !== "conectar") return;
   const token = typeof d.token === "string" ? d.token : undefined;
   enviar({ tipo: "conectar", token }, (r: { ok: boolean; base?: string; error?: string } | undefined) => {

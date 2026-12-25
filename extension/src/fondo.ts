@@ -28,6 +28,7 @@ type Mensaje =
   | { tipo: "trabada" }
   | { tipo: "quedan" }
   | { tipo: "ir-a-mi-lista" }
+  | { tipo: "modo"; auto?: boolean }
   | { tipo: "redactar"; sistema?: unknown; usuario?: unknown }
   | { tipo: "guardar-cv"; nombre?: unknown; base64?: unknown };
 
@@ -240,6 +241,25 @@ chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {
     void baseDeLaApp()
       .then((base) => (remitente.tab?.id === undefined ? undefined : chrome.tabs.update(remitente.tab.id, { url: `${base}/hoy` })))
       .then(() => responder({ ok: true }));
+    return true;
+  }
+  if (msg.tipo === "modo") {
+    // Elegir el modo desde la app: solo tu EmpleaTech puede leerlo o cambiarlo (igual que «conectar» y «guardar-cv»).
+    const origen = remitente.origin ?? (remitente.url ? new URL(remitente.url).origin : "");
+    if (!APPS.test(origen)) {
+      responder({ ok: false, error: "Esa página no es tu EmpleaTech." });
+      return false;
+    }
+    void (async () => {
+      const guardado = await chrome.storage.local.get(CLAVE_ENVIO);
+      const estado = estadoDeHoy(guardado[CLAVE_ENVIO] as Partial<EstadoEnvio> | undefined);
+      // auto undefined: solo leer. Con un booleano, se guarda (el resto del estado del día se conserva).
+      if (typeof msg.auto === "boolean" && msg.auto !== estado.auto) {
+        await chrome.storage.local.set({ [CLAVE_ENVIO]: { ...estado, auto: msg.auto } });
+        estado.auto = msg.auto;
+      }
+      responder({ ok: true, datos: { auto: estado.auto, supervisadas: estado.supervisadas } });
+    })();
     return true;
   }
   const tarea = msg.tipo === "datos" ? pedir(`/api/autollenado?url=${encodeURIComponent(msg.url)}`) : pedir("/api/autollenado", { method: "POST", body: JSON.stringify(msg.cuerpo) });
