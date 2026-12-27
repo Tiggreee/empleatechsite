@@ -124,7 +124,7 @@ describe("experiencia", () => {
     const of = "Requisitos:\n- 3+ años de experiencia con Node.js.";
     const r = analizar(cv, of, { ahora: AHORA });
     expect(r.experiencia).toMatchObject({ fuente: "estimada", aniosEstimados: 5, puntuada: false });
-    expect(r.avisos.join(" ")).toMatch(/escríbelo explícitamente/);
+    expect(r.avisos.join(" ")).toMatch(/escribe solo los que de verdad tienes/);
   });
 
   it("los años declarados pero insuficientes bajan el score", () => {

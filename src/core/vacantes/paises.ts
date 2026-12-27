@@ -30,7 +30,7 @@ const NOMBRES: Record<string, string> = (() => {
     usa: "US", "u s a": "US", "u s": "US", eeuu: "US", "ee uu": "US", "united states of america": "US",
     uk: "GB", "great britain": "GB", england: "GB", scotland: "GB", wales: "GB", "reino unido": "GB",
     uae: "AE", holland: "NL", holanda: "NL", "czech republic": "CZ", "south korea": "KR", korea: "KR", russia: "RU",
-    "republica dominicana": "DO", "dominican republic": "DO", brasil: "BR", "ciudad de mexico": "MX", cdmx: "MX", "mexico city": "MX",
+    "republica dominicana": "DO", "dominican republic": "DO", brasil: "BR", "ciudad de mexico": "MX", cdmx: "MX", "mexico city": "MX", "hong kong": "HK", macau: "MO",
   };
   return { ...out, ...alias };
 })();
@@ -49,6 +49,9 @@ const CIUDADES: Record<string, string> = {
   berlin: "DE", munich: "DE", munchen: "DE", hamburg: "DE", frankfurt: "DE", amsterdam: "NL", paris: "FR",
   madrid: "ES", barcelona: "ES", lisbon: "PT", lisboa: "PT", warsaw: "PL", varsovia: "PL", krakow: "PL",
   bengaluru: "IN", bangalore: "IN", hyderabad: "IN", pune: "IN", chennai: "IN", mumbai: "IN", gurgaon: "IN", gurugram: "IN", noida: "IN",
+  austin: "US", tampa: "US", detroit: "US", memphis: "US", bellevue: "US", huntsville: "US", berkeley: "US", "washington dc": "US", "washington d c": "US",
+  "quebec city": "CA", zurich: "CH", stockholm: "SE", milan: "IT", prague: "CZ", praga: "CZ", "tel aviv": "IL", dubai: "AE", riyadh: "SA", doha: "QA",
+  seoul: "KR", beijing: "CN", shanghai: "CN", shenzhen: "CN", brisbane: "AU", "santo domingo": "DO", tampico: "MX",
   tokyo: "JP", sydney: "AU", melbourne: "AU", "sao paulo": "BR", "rio de janeiro": "BR", "buenos aires": "AR",
   bogota: "CO", medellin: "CO", montevideo: "UY", lima: "PE",
   guadalajara: "MX", monterrey: "MX", queretaro: "MX", puebla: "MX", tijuana: "MX", morelia: "MX", zapopan: "MX", cancun: "MX",
@@ -66,12 +69,29 @@ const REGIONES: [RegExp, string[]][] = [
   [/\b(european union|union europea|eu)\b/, UE],
   [/\b(europe|europa|emea)\b/, EUROPA],
   [/\b(north america|norteamerica)\b/, NORTEAMERICA],
-  [/\bamericas\b/, [...NORTEAMERICA, ...LATAM]],
-  [/\b(apac|asia pacific)\b/, APAC],
+  [/\b(americas|amer)\b/, [...NORTEAMERICA, ...LATAM]],
+  [/\bnamer\b/, NORTEAMERICA],
+  [/\b(apac|apj|asia|asia pacific)\b/, APAC],
+  [/\bbenelux\b/, ["BE", "NL", "LU"]],
+  [/\boceania\b/, ["AU", "NZ"]],
+  // Estados sin homónimo en otro país (fuera Georgia y Washington): «California Remote» pide vivir ahí.
+  [/\b(california|texas|florida|virginia|maryland|alabama|hawaii|colorado|arizona|illinois|massachusetts|pennsylvania|ohio|michigan|oregon|utah|tennessee|north carolina)\b/, ["US"]],
 ];
 
 /** Sin restricción de país: la vacante acepta gente de cualquier lugar. */
 const MUNDIAL = /\b(worldwide|anywhere|global|cualquier (lugar|pais)|en todo el mundo)\b/;
+
+/** Lo que no nombra ningún lugar: «Remote», «Hybrid», «Distributed», «All locations», «Home based - Worldwide». */
+const SIN_LUGAR =
+  /\b(remote(ly)?|remot[oa]|hybrid|hibrido|distributed|worldwide|world|global|anywhere|international|all|locations?|ubicaciones|home|based|office|first|only|solo|local|in|the|or|of|and|field|full|time|cualquier|pais|lugar|teletrabajo|presencial|onsite|on|site)\b/g;
+
+/** La ubicación nombra un lugar que no sabemos en qué país está («San Jose Office», «Tysons»). */
+export function lugarSinPais(ubicacion: string | undefined): boolean {
+  if (!ubicacion) return false;
+  const f = plegar(ubicacion);
+  if (MUNDIAL.test(f) || paisesDeTexto(ubicacion).paises.length) return false;
+  return /[a-z]{3,}/.test(f.replace(SIN_LUGAR, " "));
+}
 
 const CODIGOS = new Set(Object.values(NOMBRES));
 

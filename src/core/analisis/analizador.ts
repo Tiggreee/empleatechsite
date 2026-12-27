@@ -177,16 +177,25 @@ function fragmento(orig: string, idx: number): string {
   return `${ini > 0 ? "…" : ""}${recortar(orig.slice(ini, fin), 130)}${fin < orig.length ? "…" : ""}`;
 }
 
-const RE_ANIOS = /(\d{1,2})\s*\+?\s*(?:o mas\s*)?(?:anos|years|yrs|year)\b/;
+const NUMEROS: Record<string, number> = {
+  un: 1, uno: 1, one: 1, dos: 2, two: 2, tres: 3, three: 3, cuatro: 4, four: 4, cinco: 5, five: 5, seis: 6, six: 6, siete: 7, seven: 7, ocho: 8, eight: 8, diez: 10, ten: 10,
+};
+const N = `\\d{1,2}|${Object.keys(NUMEROS).join("|")}`;
+/** «3 años», «3+ years», «tres años», «3 a 5 años» (cuenta el mínimo), «five (5) years». */
+const RE_ANIOS = new RegExp(`\\b(${N})\\s*(?:\\(\\d{1,2}\\)\\s*)?(?:(?:-|–|a|to|o|or)\\s*(?:${N})\\s*)?\\+?\\s*(?:o mas\\s*|or more\\s*)?(?:anos?|years?|yrs?)\\b`);
+/** Años que no son un requisito tuyo: la historia de la empresa o la edad. */
+const ANIOS_AJENOS = /\b(historia|history|founded|fundada|en el mercado|in business|ago|old|edad|anniversary|aniversario|we have|we've|llevamos|contamos|nuestra|contrato|contract)\b/;
 
 function aniosPedidos(frases: Frase[]): number | null {
   const valores: number[] = [];
   for (const fr of frases) {
     if (fr.nivel === "ignorar" || fr.nivel === "deseable") continue;
-    if (!/(experiencia|experience|expertise|trayectoria)/.test(fr.folded)) continue;
     const m = RE_ANIOS.exec(fr.folded);
-    if (m) {
-      const n = Number(m[1]);
+    if (!m || ANIOS_AJENOS.test(fr.folded)) continue;
+    // Sin la palabra «experiencia» solo cuenta si dice en qué: «5+ years with Java», «3 años en ventas».
+    const despues = fr.folded.slice(m.index + m[0].length);
+    if (/(experiencia|experience|expertise|trayectoria)/.test(fr.folded) || /^\s+(with|in|of|as|working|building|con|en|como|trabajando|desarrollando)\b/.test(despues)) {
+      const n = NUMEROS[m[1]] ?? Number(m[1]);
       if (n >= 1 && n <= 25) valores.push(n);
     }
   }
@@ -334,7 +343,7 @@ export function analizar(cv: string, oferta: string, opciones: Opciones = {}): R
     if (declarados !== null) pctExp = Math.min(1, declarados / pedidos);
     else if (estimados !== null) {
       avisos.push(
-        `La oferta pide ${pedidos}+ años de experiencia. Por las fechas de tu CV estimamos ~${estimados} años; escríbelo explícitamente (p. ej. "${pedidos}+ años de experiencia en…") para que cuente.`,
+        `La oferta pide ${pedidos}+ años de experiencia. Tu CV abarca ~${estimados} años en total, pero no dice cuántos son en esto: escribe solo los que de verdad tienes.`,
       );
     } else {
       avisos.push(`La oferta pide ${pedidos}+ años de experiencia y tu CV no los menciona.`);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RESPUESTAS_VACIAS, sanitizarRespuestas } from "../perfil/respuestas";
-import { buscarVacantes, coincidePalabras, deduplicar, huellaPuntaje, ordenar, palabrasDeLaBusqueda, pasaFiltros, puntuar, repartirPorEmpresa, terminosDelCv } from "./busqueda";
+import { buscarVacantes, coincidePalabras, deduplicar, huellaPuntaje, ordenar, palabrasDeLaBusqueda, pasaFiltros, puntuar, repartirPorEmpresa, terminosDelCv, vueltaDe } from "./busqueda";
 import { INFO_FUENTES, type Consulta, type ContextoFuente, type FuenteVacantes } from "./fuentes";
-import { paisesDeTexto } from "./paises";
+import { lugarSinPais, paisesDeTexto } from "./paises";
 import { atsDeUrl, claveDuplicado, completarVacante, crearVacante, htmlATexto, modalidadDeTexto, salarioDeTexto, type Vacante } from "./vacante";
 
 const AHORA = new Date("2026-09-28T12:00:00Z");
@@ -15,6 +15,7 @@ function v(parcial: Partial<Vacante> & { idExterno?: string } = {}): Vacante {
     url: parcial.url ?? "https://ejemplo.com/vacante/1",
     urlPostular: parcial.urlPostular,
     modalidad: parcial.modalidad,
+    ubicacion: parcial.ubicacion,
     paises: parcial.paises,
     descripcion: parcial.descripcion ?? "Buscamos backend con Node.js, PostgreSQL y Docker.",
     publicadaEn: parcial.publicadaEn,
@@ -293,6 +294,30 @@ describe("casos encontrados con datos reales", () => {
   });
 });
 
+describe("sirve para cualquier oficio, no solo tecnología", () => {
+  const CONTADORA = "Contadora Pública\nContabilidad general, conciliaciones, impuestos, nóminas y Excel. SAP y facturación CFDI.";
+  const r = sanitizarRespuestas({ aniosExperiencia: 4, paisesAutorizado: ["MX"] });
+
+  it("a quien lleva contabilidad se le busca por su oficio, no por «data»", () => {
+    const t = terminosDelCv(CONTADORA);
+    expect(t).toEqual(expect.arrayContaining(["contabilidad", "sap", "excel"]));
+    expect(t).not.toContain("data");
+  });
+
+  it("su puesto llega a «Lista para postular» y uno de datos no", () => {
+    const suyo = puntuar(v({ titulo: "Contador General", descripcion: "Contabilidad, impuestos, nóminas, SAP y Excel." }), CONTADORA, r, AHORA).prioridad;
+    expect(suyo.recomendacion).toBe("postular");
+    const ajeno = puntuar(v({ titulo: "Data Engineer", descripcion: "Python, Spark, SQL y Airflow. Excel." }), CONTADORA, r, AHORA).prioridad;
+    expect(ajeno.valor).toBeLessThan(25);
+  });
+
+  it("si la oferta dice poco pero es su puesto, no se descarta", () => {
+    const p = puntuar(v({ titulo: "Contadora", descripcion: "Llevar la contabilidad de la oficina." }), CONTADORA, r, AHORA).prioridad;
+    expect(p.recomendacion).toBe("revisar");
+    expect(p.valor).toBeGreaterThan(40);
+  });
+});
+
 describe("señales de nivel e idioma", () => {
   const CV = "Backend con Node.js, PostgreSQL y Docker.";
   const EN = "We are looking for a backend engineer with Node.js and PostgreSQL experience to join our team and build our platform.";
@@ -313,6 +338,44 @@ describe("señales de nivel e idioma", () => {
     expect(con(5).recomendacion).not.toBe("postular");
     expect(con(5).factores.join(" ")).toMatch(/Pide 5 años de experiencia y tienes 2\.5/);
     expect(con(3).factores.join(" ")).not.toMatch(/tope 45/);
+  });
+
+  it("dirección, senior y prácticas no llegan arriba a quien no es de ese nivel", () => {
+    const con = (titulo: string, anios: number) => puntuar(v({ titulo }), CV, sanitizarRespuestas({ aniosExperiencia: anios }), AHORA).prioridad;
+    expect(con("Senior Software Development Manager", 2).recomendacion).toBe("descartar");
+    expect(con("Senior Backend Engineer", 2).valor).toBeLessThanOrEqual(40);
+    expect(con("Software Engineer Intern", 2).valor).toBeLessThanOrEqual(45);
+    expect(con("Backend Engineer", 2).recomendacion).toBe("postular");
+    expect(con("Junior Backend Developer", 2).recomendacion).toBe("postular");
+    expect(con("Senior Backend Engineer", 8).recomendacion).toBe("postular");
+  });
+
+  it("los años pedidos se leen aunque vengan en palabra, en rango o sin decir «experiencia»; la historia de la empresa no cuenta", () => {
+    const f = (d: string) => puntuar(v({ descripcion: `Node.js, PostgreSQL y Docker.\n${d}` }), CV, sanitizarRespuestas({ aniosExperiencia: 1 }), AHORA).prioridad.factores.join(" ");
+    expect(f("Mínimo cinco años de experiencia.")).toMatch(/Pide 5 años/);
+    expect(f("De 3 a 5 años de experiencia.")).toMatch(/Pide 3 años/);
+    expect(f("5+ years with Node.js.")).toMatch(/Pide 5 años/);
+    expect(f("Llevamos 20 años en el mercado con experiencia.")).not.toMatch(/Pide 20/);
+  });
+
+  it("un lugar que no reconocemos no sale como listo; «Remote» sí", () => {
+    const r = sanitizarRespuestas({ paisesAutorizado: ["MX"] });
+    expect(puntuar(v({ ubicacion: "San Jose Office (Zanker)" }), CV, r, AHORA).prioridad.valor).toBeLessThanOrEqual(55);
+    expect(puntuar(v({ ubicacion: "Remote" }), CV, r, AHORA).prioridad.recomendacion).toBe("postular");
+    for (const libre of ["Hybrid", "Distributed", "All Locations", "Home based - Worldwide", "Remote, Global"]) expect(lugarSinPais(libre)).toBe(false);
+    expect(paisesDeTexto("California Remote").paises).toEqual(["US"]);
+    expect(paisesDeTexto("Remote, AMER").paises).toContain("MX");
+  });
+
+  it("la búsqueda diaria recorre todas tus palabras, y siempre incluye el puesto que buscas", () => {
+    const herramientas = Array.from({ length: 15 }, (_, i) => `palabra${i}`);
+    const vistas = new Set<string>();
+    for (let dia = 0; dia < 8; dia++) {
+      const tres = palabrasDeLaBusqueda(["Contador"], herramientas, vueltaDe(new Date(Date.UTC(2026, 0, 1 + dia, 13)))).slice(0, 3);
+      expect(tres[0]).toBe("contador");
+      tres.forEach((p) => vistas.add(p));
+    }
+    expect(vistas.size).toBe(16);
   });
 
   it("vacante en inglés con inglés básico baja mucho; con avanzado no cambia", () => {

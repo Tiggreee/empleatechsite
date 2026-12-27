@@ -193,3 +193,13 @@ describe("modalidad en tableros de empresas (datos reales)", () => {
     expect(a).toMatchObject({ modalidad: "presencial", paises: ["US"] });
   });
 });
+
+describe("greenhouse: dónde hay que vivir", () => {
+  const una = (lugar: string, oficina: string) =>
+    mapearGreenhouse({ jobs: [{ id: 1, title: "Software Engineer", absolute_url: "https://job-boards.greenhouse.io/acme/jobs/1", content: "Java", location: { name: lugar }, offices: [{ name: oficina }] }] }, "acme")[0].paises;
+
+  it("manda la ubicación de la vacante; las oficinas de la empresa solo cuentan si aquella no dice país", () => {
+    expect(una("Canada (Remote)", "Mexico")).toEqual(["CA"]);
+    expect(una("Remote", "Mexico")).toEqual(["MX"]);
+  });
+});

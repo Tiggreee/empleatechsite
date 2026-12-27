@@ -1,5 +1,5 @@
 import { decodificarEntidades, prep, sinEtiquetas } from "../analisis/texto";
-import { paisesEnClave } from "./paises";
+import { paisesDeTexto, paisesEnClave } from "./paises";
 
 /** Plataformas de donde vienen las vacantes. Cada una tiene su adaptador en src/server/fuentes. */
 export const FUENTES = [
@@ -152,7 +152,9 @@ export function modalidadDeTexto(texto: string | undefined | null): Modalidad | 
  */
 export function completarVacante(v: Vacante): Vacante {
   const modalidad = modalidadDeTexto(v.titulo) ?? v.modalidad;
-  const paises = v.paises.length ? v.paises : paisesEnClave(v.ubicacion);
+  // En los tableros de las empresas la ubicación es donde hay que vivir; en otras plataformas puede ser solo la sede.
+  const deEmpresa = v.fuente === "greenhouse" || v.fuente === "lever" || v.fuente === "ashby";
+  const paises = v.paises.length ? v.paises : deEmpresa ? paisesDeTexto(v.ubicacion).paises : paisesEnClave(v.ubicacion);
   return modalidad === v.modalidad && paises.length === v.paises.length ? v : { ...v, modalidad, paises };
 }
 
