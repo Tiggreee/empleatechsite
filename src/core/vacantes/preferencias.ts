@@ -52,7 +52,7 @@ export function sumarNovedades(guardadas: unknown, novedades: Novedad[]): unknow
 }
 
 /** Todas las gratuitas con vacantes para LatAm: elegir plataformas es opcional, no un requisito para tener una buena lista. */
-export const FUENTES_INICIALES: FuenteId[] = ["getonboard", "himalayas", "jobicy", "remotive", "remoteok", "greenhouse", "lever", "ashby"];
+export const FUENTES_INICIALES: FuenteId[] = ["getonboard", "jobicy", "remotive", "remoteok", "greenhouse", "lever", "ashby"];
 
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
@@ -99,6 +99,15 @@ export function palabrasDelPerfil(perfil: PerfilJson | undefined): string[] {
       .trim(),
   );
   return [...new Set(limpio.filter((t) => t.length >= 3))].slice(0, 3);
+}
+
+/**
+ * Lo que se busca: los puestos que escribiste más el de tu CV activo. Los guardados salieron del CV de ese día; si subes
+ * otro con un puesto distinto, también se busca ese sin que tengas que volver a escribirlo.
+ */
+export function palabrasConElCv(guardadas: string[], perfil: PerfilJson | undefined): string[] {
+  const delCv = perfil ? palabrasDelPerfil({ ...perfil, work: perfil.work.slice(0, 1) }) : [];
+  return [...new Set([...guardadas, ...delCv])];
 }
 
 /** `respuestas` ya completadas con tu CV (respuestasConElCv): los años de experiencia deciden si se ocultan los puestos de entrada. */

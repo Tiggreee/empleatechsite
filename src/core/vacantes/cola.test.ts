@@ -3,13 +3,14 @@ import { RESPUESTAS_VACIAS } from "../perfil/respuestas";
 import { crear, marcarPostulada, SELLO_ITEMS } from "../seguimiento/seguimiento";
 import { puntuar, type VacantePuntuada } from "./busqueda";
 import { armarCola, enviadasHoy, motivoPrincipal } from "./cola";
-import { crearVacante, type FuenteId } from "./vacante";
+import { crearVacante, type Ats, type FuenteId } from "./vacante";
 
 const HOY = new Date(2026, 8, 28, 12, 0, 0);
 const CV = "Backend con Node.js, PostgreSQL y Docker.";
 
-function vp(id: string, fuente: FuenteId, descripcion = "Requisitos: Node.js, PostgreSQL y Docker."): VacantePuntuada {
-  const v = crearVacante(fuente, { idExterno: id, titulo: `Backend ${id}`, empresa: `Acme ${id}`, url: `https://ejemplo.com/${id}`, descripcion });
+function vp(id: string, fuente: FuenteId, descripcion = "Requisitos: Node.js, PostgreSQL y Docker.", ats?: Ats): VacantePuntuada {
+  const deTablero = fuente === "greenhouse" || fuente === "lever" || fuente === "ashby" ? fuente : undefined;
+  const v = crearVacante(fuente, { idExterno: id, titulo: `Backend ${id}`, empresa: `Acme ${id}`, url: `https://ejemplo.com/${id}`, descripcion, ats: ats ?? deTablero });
   if (!v) throw new Error("vacante inválida");
   return puntuar(v, CV, RESPUESTAS_VACIAS, HOY);
 }
@@ -18,7 +19,7 @@ describe("cola diaria", () => {
   it("respeta la meta del día y descuenta lo ya enviado hoy", () => {
     let tracker = crear([], { empresa: "X", puesto: "Y" }, HOY, "p1");
     tracker = marcarPostulada(tracker, "p1", [...SELLO_ITEMS], HOY);
-    const vacantes = ["1", "2", "3", "4"].map((i) => vp(i, "remotive"));
+    const vacantes = ["1", "2", "3", "4"].map((i) => vp(i, "lever"));
     const cola = armarCola(vacantes, tracker, { metaDiaria: 3, metaFreelance: 0, topePorFuente: 10 }, HOY);
     expect(enviadasHoy(tracker, HOY)).toBe(1);
     expect(cola.faltanHoy).toBe(2);
@@ -28,19 +29,26 @@ describe("cola diaria", () => {
   it("deja una vacante por empresa y ninguna donde ya hay un proceso abierto", () => {
     let tracker = crear([], { empresa: "acme 1", puesto: "Otro" }, HOY, "p1");
     tracker = marcarPostulada(tracker, "p1", [...SELLO_ITEMS], HOY);
-    const repetida = { ...vp("3", "getonboard"), vacante: { ...vp("3", "getonboard").vacante, empresa: "Acme 2" } };
-    const cola = armarCola([vp("1", "remotive"), vp("2", "remotive"), repetida], tracker, { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    const repetida = { ...vp("3", "ashby"), vacante: { ...vp("3", "ashby").vacante, empresa: "Acme 2" } };
+    const cola = armarCola([vp("1", "lever"), vp("2", "lever"), repetida], tracker, { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
     expect(cola.items.map((x) => x.vacante.empresa)).toEqual(["Acme 2"]);
   });
 
   it("primero las que llena la extensión, aunque otras puntúen más", () => {
-    const aMano = Array.from({ length: 10 }, (_, i) => vp(`m${i}`, "getonboard"));
-    const llenables = Array.from({ length: 4 }, (_, i) => vp(`g${i}`, "greenhouse", "Requisitos: Node.js, PostgreSQL, Docker, Kafka y Redis."));
+    const aMano = Array.from({ length: 10 }, (_, i) => vp(`m${i}`, "getonboard", undefined, "workable"));
+    const llenables = Array.from({ length: 4 }, (_, i) => vp(`g${i}`, "greenhouse", "Requisitos: Node.js, PostgreSQL, Docker, Kafka y Redis.", "greenhouse"));
     expect(Math.max(...llenables.map((x) => x.prioridad.valor!))).toBeLessThan(aMano[0].prioridad.valor!);
     const cola = armarCola([...aMano, ...llenables], [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY);
-    expect(cola.items.map((x) => x.vacante.fuente)).toEqual(["getonboard", "getonboard", "greenhouse", "greenhouse", "greenhouse", "greenhouse"]);
+    expect(cola.items.map((x) => x.vacante.ats)).toEqual(["greenhouse", "greenhouse", "greenhouse", "greenhouse", "workable", "workable"]);
     // Sin ninguna que llenar, el día se completa con las demás.
     expect(armarCola(aMano, [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY).items).toHaveLength(6);
+  });
+
+  it("no entra ninguna que mande a la página de una bolsa de trabajo", () => {
+    const porBolsa = (["getonboard", "remotive", "remoteok", "jobicy", "arbeitnow", "adzuna", "jooble"] as const).map((f) => vp(f, f));
+    expect(porBolsa.every((x) => x.prioridad.valor! >= 56)).toBe(true);
+    const cola = armarCola([...porBolsa, vp("d", "greenhouse", undefined, "greenhouse")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(cola.items.map((x) => x.vacante.fuente)).toEqual(["greenhouse"]);
   });
 
   it("los tableros de una misma empresa cuentan como una", () => {
@@ -53,9 +61,9 @@ describe("cola diaria", () => {
   });
 
   it("no pasa del tope por plataforma y reparte entre fuentes", () => {
-    const vacantes = [vp("a", "remotive"), vp("b", "remotive"), vp("c", "remotive"), vp("d", "getonboard")];
+    const vacantes = [vp("a", "lever"), vp("b", "lever"), vp("c", "lever"), vp("d", "ashby")];
     const cola = armarCola(vacantes, [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 2 }, HOY);
-    expect(cola.items.map((x) => x.vacante.fuente).sort()).toEqual(["getonboard", "remotive", "remotive"]);
+    expect(cola.items.map((x) => x.vacante.fuente).sort()).toEqual(["ashby", "lever", "lever"]);
   });
 
   it("reparte el día entre empleos y propuestas freelance, cada uno con su meta", () => {
@@ -71,7 +79,7 @@ describe("cola diaria", () => {
       if (!v) throw new Error("proyecto inválido");
       return puntuar(v, CV, RESPUESTAS_VACIAS, HOY);
     };
-    const empleos = Array.from({ length: 12 }, (_, i) => vp(`e${i}`, i % 2 ? "remotive" : "getonboard"));
+    const empleos = Array.from({ length: 12 }, (_, i) => vp(`e${i}`, i % 2 ? "lever" : "ashby"));
     const proyectos = Array.from({ length: 5 }, (_, i) => proyecto(`p${i}`));
     const ajustes = { metaDiaria: 9, metaFreelance: 3, topePorFuente: 10 };
 
@@ -94,9 +102,9 @@ describe("cola diaria", () => {
   });
 
   it("deja fuera las que conviene descartar (fraudes, afinidad muy baja)", () => {
-    const fraude = vp("f", "remotive", "Node.js. Requiere inversión inicial de $2,000 para tu kit. Envía tu CURP y tu INE por WhatsApp. Solo comisiones.");
+    const fraude = vp("f", "lever", "Node.js. Requiere inversión inicial de $2,000 para tu kit. Envía tu CURP y tu INE por WhatsApp. Solo comisiones.");
     expect(fraude.prioridad.recomendacion).toBe("descartar");
-    expect(armarCola([fraude, vp("ok", "remotive")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY).items.map((x) => x.vacante.idExterno)).toEqual(["ok"]);
+    expect(armarCola([fraude, vp("ok", "lever")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY).items.map((x) => x.vacante.idExterno)).toEqual(["ok"]);
   });
 
   it("no completa la meta con vacantes que no encajan ni con las que no se pudieron analizar", () => {
@@ -108,7 +116,7 @@ describe("cola diaria", () => {
 
   it("explica en una línea por qué encaja", () => {
     // Kubernetes no cuenta como faltante: el CV tiene Docker, de la misma familia (transferible).
-    expect(motivoPrincipal(vp("m", "remotive", "Requisitos: Node.js, PostgreSQL y Kubernetes."))).toBe("Cubres 2 de 3 requisitos.");
-    expect(motivoPrincipal(vp("n", "remotive", "Requisitos: Node.js, PostgreSQL y Scrum."))).toBe("Cubres 2 de 3 requisitos; te falta Agile / Scrum.");
+    expect(motivoPrincipal(vp("m", "lever", "Requisitos: Node.js, PostgreSQL y Kubernetes."))).toBe("Cubres 2 de 3 requisitos.");
+    expect(motivoPrincipal(vp("n", "lever", "Requisitos: Node.js, PostgreSQL y Scrum."))).toBe("Cubres 2 de 3 requisitos; te falta Agile / Scrum.");
   });
 });

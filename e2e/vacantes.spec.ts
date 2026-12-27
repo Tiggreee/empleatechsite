@@ -149,3 +149,26 @@ test("si la empresa quitó la vacante de su tablero, sale de la lista en la sigu
   await expect(page.getByRole("article", { name: /ya cerrada/ })).toHaveCount(0);
   await expect(page.getByRole("article", { name: /Wizeline/ })).toHaveCount(1);
 });
+
+test("lo que llegó de una plataforma que ya no usamos deja de mostrarse, aunque estuviera guardado", async ({ page }) => {
+  await guardarCv(page);
+  await configurarYBuscar(page);
+  const base = new pg.Client({ connectionString: urlBaseE2e() });
+  await base.connect();
+  await base.query(
+    `insert into vacantes (profile_id, id, fuente, datos_json, resumen_json, prioridad_json, score, huella, encontrada_en, actualizada_en)
+     select profile_id, 'himalayas:1', 'himalayas', datos_json || '{"id":"himalayas:1","fuente":"himalayas","titulo":"Backend con anuncios"}'::jsonb, resumen_json, prioridad_json, 100, huella, now(), now()
+       from vacantes where datos_json->>'empresa' ilike '%Wizeline%'`,
+  );
+  // Quien la tenía elegida en sus preferencias tampoco la vuelve a consultar.
+  await base.query(`update profiles set busqueda_json = jsonb_set(busqueda_json, '{fuentes}', '["himalayas","greenhouse"]')`);
+  await base.end();
+  const datos = (await (await page.request.get("/api/vacantes?estado=nueva")).json()) as { vacantes: { vacante: { fuente: string } }[]; preferencias: { fuentes: string[] } };
+  expect(datos.vacantes.map((v) => v.vacante.fuente)).not.toContain("himalayas");
+  expect(datos.vacantes).toHaveLength(3);
+  expect(datos.preferencias.fuentes).toEqual(["greenhouse"]);
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Por revisar (3)" })).toBeVisible();
+  await expect(page.getByRole("article", { name: /Nodo Pagos/ }).getByText(/Por eso no entra a tu lista de hoy/)).toBeVisible();
+  await expect(page.getByRole("article", { name: /Wizeline/ }).getByText(/Por eso no entra a tu lista de hoy/)).toHaveCount(0);
+});

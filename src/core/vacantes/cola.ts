@@ -1,6 +1,6 @@
 import type { Postulacion } from "../seguimiento/seguimiento";
 import type { VacantePuntuada } from "./busqueda";
-import { FUENTES_DE_EMPRESAS, tableroDe, type FuenteId, type Vacante } from "./vacante";
+import { FUENTES_DE_EMPRESAS, abreLaSolicitud, tableroDe, type FuenteId, type Vacante } from "./vacante";
 
 export interface AjustesCola {
   /** Cuántos empleos quieres postular al día. */
@@ -86,8 +86,9 @@ export interface Cola {
 
 /**
  * Las mejores vacantes para hoy: sin las que conviene descartar, con un tope por plataforma y hasta completar cada meta
- * (empleos y proyectos freelance por separado). Primero van los empleos que llena la
- * extensión, que se envían en minutos; los que se llenan a mano completan la meta. Si no alcanzan las que encajan
+ * (empleos y proyectos freelance por separado). Solo entran las que abren la solicitud de la empresa: ninguna que
+ * mande a la página de un intermediario (ver abreLaSolicitud). Primero van los empleos que llena la extensión, que se
+ * envían en minutos; los que se llenan a mano completan la meta. Si no alcanzan las que encajan
  * (AFINIDAD_MINIMA), la lista sale más corta que la meta.
  */
 export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacion[], ajustes: AjustesCola, hoy: Date): Cola {
@@ -100,7 +101,7 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
   /** Una empresa puede firmar distinto cada vacante («Spin - Job Board External»); su tablero es el mismo. */
   const tableros = new Set<string>();
   const candidatas = vacantes
-    .filter((v) => v.prioridad.recomendacion !== "descartar" && (v.prioridad.valor ?? 0) >= AFINIDAD_MINIMA)
+    .filter((v) => abreLaSolicitud(v.vacante) && v.prioridad.recomendacion !== "descartar" && (v.prioridad.valor ?? 0) >= AFINIDAD_MINIMA)
     .sort((a, b) => (b.prioridad.valor ?? 0) - (a.prioridad.valor ?? 0));
   const tomar = (v: VacantePuntuada) => {
     const tipo = v.vacante.tipo === "proyecto" ? "proyecto" : "empleo";
@@ -119,8 +120,9 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
   };
   candidatas.filter((v) => v.vacante.tipo !== "proyecto" && laLlenaLaExtension(v.vacante)).forEach(tomar);
   candidatas.forEach(tomar);
-  // Primero los empleos: es a lo que vienes; las propuestas freelance son el extra.
-  items.sort((a, b) => Number(a.vacante.tipo === "proyecto") - Number(b.vacante.tipo === "proyecto") || (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
+  // Primero los empleos que llena la extensión, luego los que se llenan a mano; las propuestas freelance son el extra.
+  const grupo = (v: Vacante) => (v.tipo === "proyecto" ? 2 : laLlenaLaExtension(v) ? 0 : 1);
+  items.sort((a, b) => grupo(a.vacante) - grupo(b.vacante) || (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
   return {
     items,
     enviadasHoy: hechas.empleos + hechas.freelance,

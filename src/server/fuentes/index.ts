@@ -1,7 +1,7 @@
 import type { ContextoFuente, FuenteDeEmpresas, FuenteVacantes, Http } from "@/core/vacantes/fuentes";
 import type { Novedad } from "@/core/vacantes/preferencias";
 import type { FuenteId } from "@/core/vacantes/vacante";
-import { arbeitnow, getOnBoard, himalayas, jobicy, remoteOk, remotive } from "./agregadores";
+import { arbeitnow, getOnBoard, jobicy, remoteOk, remotive } from "./agregadores";
 import { adzuna, jooble, usaJobs } from "./con-clave";
 import { ashby, greenhouse, lever } from "./empresas";
 import { braintrust, freelancer } from "./freelance";
@@ -11,7 +11,6 @@ export const ADAPTADORES: Record<FuenteId, FuenteVacantes> = {
   remotive,
   remoteok: remoteOk,
   jobicy,
-  himalayas,
   arbeitnow,
   greenhouse,
   lever,
@@ -53,7 +52,7 @@ const EMPRESAS_V3: Record<FuenteDeEmpresas, string[]> = {
 /** Lo agregado en cada versión del catálogo, para quien ya tenía sus preferencias guardadas (ver sumarNovedades). */
 export const NOVEDADES: Novedad[] = [
   { version: 2, empresas: EMPRESAS_AGREGADAS },
-  { version: 3, empresas: EMPRESAS_V3, fuentes: ["getonboard", "himalayas", "greenhouse", "lever", "ashby"] },
+  { version: 3, empresas: EMPRESAS_V3, fuentes: ["getonboard", "greenhouse", "lever", "ashby"] },
 ];
 
 /** Tableros para empezar; el usuario puede cambiarlos. */

@@ -89,15 +89,6 @@ export const INFO_FUENTES: Record<FuenteId, InfoFuente> = {
     claves: [],
     intervaloMinutos: 120,
   },
-  himalayas: {
-    id: "himalayas",
-    nombre: "Himalayas",
-    sitio: "https://himalayas.app",
-    descripcion: "Empleos remotos con restricciones de país y huso horario claras.",
-    alcance: "remoto",
-    claves: [],
-    intervaloMinutos: 120,
-  },
   arbeitnow: {
     id: "arbeitnow",
     nombre: "Arbeitnow",

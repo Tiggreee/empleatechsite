@@ -113,6 +113,13 @@ export function nombraCiudad(texto: string): boolean {
   return /\b(city|ciudad|cdmx)\b/.test(f) || Object.keys(CIUDADES).some((c) => f.includes(` ${c} `));
 }
 
+/** La ubicación solo dice países o regiones enteras («México», «North America; LATAM»), no una ciudad u oficina. */
+export function soloNombraPaises(ubicacion: string): boolean {
+  if (nombraCiudad(ubicacion)) return false;
+  const partes = ubicacion.split(/[,;/|·]|\b(?:and|or|y|o)\b/i).map(plegar).filter(Boolean);
+  return partes.length > 0 && partes.every((p) => !!NOMBRES[p] || REGIONES.some(([re]) => p.replace(re, "").trim() === ""));
+}
+
 export interface PaisesDeTexto {
   paises: string[];
   mundial: boolean;
