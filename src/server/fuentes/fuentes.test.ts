@@ -1,3 +1,4 @@
+import { urlDelFormulario } from "@/core/autollenado/envioAuto";
 import { describe, expect, it, vi } from "vitest";
 import type { Consulta, ContextoFuente } from "@/core/vacantes/fuentes";
 import { mapearArbeitnow, mapearGetOnBoard, mapearHimalayas, mapearJobicy, mapearRemoteOk, mapearRemotive } from "./agregadores";
@@ -201,5 +202,17 @@ describe("greenhouse: dónde hay que vivir", () => {
   it("manda la ubicación de la vacante; las oficinas de la empresa solo cuentan si aquella no dice país", () => {
     expect(una("Canada (Remote)", "Mexico")).toEqual(["CA"]);
     expect(una("Remote", "Mexico")).toEqual(["MX"]);
+  });
+});
+
+describe("greenhouse: a dónde se postula", () => {
+  const una = (url: string) => mapearGreenhouse({ jobs: [{ id: 77, title: "Backend", absolute_url: url, content: "Java" }] }, "acme")[0];
+
+  it("si la vacante vive en el sitio de la empresa, abre el formulario de Greenhouse, que sí se puede llenar", () => {
+    const propia = una("https://acme.careers/details?gh_jid=77");
+    expect(propia.url).toBe("https://acme.careers/details?gh_jid=77");
+    expect(propia.urlPostular).toBe("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=77");
+    expect(urlDelFormulario(propia.urlPostular!)).toBe(propia.urlPostular);
+    expect(una("https://job-boards.greenhouse.io/acme/jobs/77").urlPostular).toBeUndefined();
   });
 });

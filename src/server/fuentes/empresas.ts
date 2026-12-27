@@ -2,7 +2,7 @@ import { decodificarEntidades } from "@/core/analisis/texto";
 import { conTiempoLimite } from "@/core/vacantes/busqueda";
 import { INFO_FUENTES, MAX_EMPRESAS, type Consulta, type ContextoFuente, type FuenteDeEmpresas, type FuenteVacantes } from "@/core/vacantes/fuentes";
 import { paisesDeTexto } from "@/core/vacantes/paises";
-import { crearVacante, fechaIso, htmlATexto, modalidadDeTexto, salarioDeTexto, type Modalidad, type Vacante } from "@/core/vacantes/vacante";
+import { atsDeUrl, crearVacante, fechaIso, htmlATexto, modalidadDeTexto, salarioDeTexto, type Modalidad, type Vacante } from "@/core/vacantes/vacante";
 import { arr, definidas, nombreDeTablero, num, obj, str, strs } from "./json";
 
 /** Menor que el límite de la fuente completa (20 s): un tablero lento se queda fuera y los demás sí llegan. */
@@ -37,15 +37,19 @@ export function mapearGreenhouse(json: unknown, token: string): Vacante[] {
       const oficinas = arr(j.offices).map((o) => str(obj(o).name)).filter(Boolean).join(", ");
       // Manda la ubicación de la vacante. Las oficinas son de la empresa: con ellas, un puesto en Canadá parecía aceptar México.
       const delPuesto = paisesDeTexto(lugar);
+      const url = str(j.absolute_url) ?? "";
+      const id = str(j.id) ?? "";
       return crearVacante("greenhouse", {
-        idExterno: `${token}/${str(j.id) ?? ""}`,
+        idExterno: `${token}/${id}`,
         titulo: str(j.title) ?? "",
         empresa: str(j.company_name) ?? nombreDeTablero(token),
         ubicacion: lugar,
         // Las empresas marcan «Remote» cuando lo es; una ubicación sin esa palabra es presencial.
         modalidad: modalidadDeTexto(lugar) ?? (lugar ? "presencial" : undefined),
         paises: delPuesto.paises.length || delPuesto.mundial ? delPuesto.paises : paisesDeTexto(oficinas).paises,
-        url: str(j.absolute_url) ?? "",
+        url,
+        // Muchas empresas publican la vacante en su propio sitio; el formulario de Greenhouse es el que llena la extensión.
+        urlPostular: id && atsDeUrl(url) !== "greenhouse" ? `https://job-boards.greenhouse.io/embed/job_app?for=${token}&token=${id}` : undefined,
         ats: "greenhouse",
         descripcion: htmlATexto(decodificarEntidades(str(j.content) ?? "")),
         publicadaEn: fechaIso(str(j.first_published) ?? str(j.updated_at)),

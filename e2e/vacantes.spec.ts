@@ -129,3 +129,23 @@ test("muchos proyectos freelance no le quitan lugar a los empleos", async ({ pag
   expect(vacantes.filter((v) => v.vacante.tipo !== "proyecto")).toHaveLength(3);
   expect(vacantes.filter((v) => v.vacante.tipo === "proyecto")).toHaveLength(60);
 });
+
+test("si la empresa quitó la vacante de su tablero, sale de la lista en la siguiente búsqueda", async ({ page }) => {
+  await guardarCv(page);
+  await configurarYBuscar(page);
+  const base = new pg.Client({ connectionString: urlBaseE2e() });
+  await base.connect();
+  await base.query(
+    `insert into vacantes (profile_id, id, fuente, datos_json, resumen_json, prioridad_json, score, huella, encontrada_en, actualizada_en)
+     select profile_id, 'greenhouse:wizeline/999', fuente, datos_json || '{"id":"greenhouse:wizeline/999","idExterno":"wizeline/999","titulo":"Backend ya cerrada"}'::jsonb, resumen_json, prioridad_json, score, huella, now(), now()
+       from vacantes where datos_json->>'empresa' ilike '%Wizeline%'`,
+  );
+  await base.query("delete from consultas_fuente");
+  await base.end();
+  await page.reload();
+  await expect(page.getByRole("article", { name: /ya cerrada/ })).toBeVisible();
+  await page.getByRole("button", { name: "Buscar ahora" }).click();
+  await expect(page.getByText("Resultado por plataforma")).toBeVisible();
+  await expect(page.getByRole("article", { name: /ya cerrada/ })).toHaveCount(0);
+  await expect(page.getByRole("article", { name: /Wizeline/ })).toHaveCount(1);
+});

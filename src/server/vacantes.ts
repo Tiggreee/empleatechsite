@@ -245,10 +245,19 @@ export async function consultasPorFuente(usuario: string): Promise<EstadoFuente[
     .map((r) => ({ fuente: r.fuente as FuenteId, ultimaEn: new Date(r.ultima_en).toISOString(), estado: r.estado, ...(r.detalle ? { detalle: r.detalle } : {}) }));
 }
 
-async function guardarResultados(usuario: string, puntuadas: VacantePuntuada[], reporte: ResultadoFuente[], ahora: Date, huella: string): Promise<number> {
+async function guardarResultados(usuario: string, puntuadas: VacantePuntuada[], reporte: ResultadoFuente[], enTableros: Vacante[], ahora: Date, huella: string): Promise<number> {
   return comoUsuario(usuario, async (client) => {
     await asegurarPerfil(client, usuario);
     let nuevas = 0;
+    // El tablero de una empresa llega completo: lo que sigue ahí está abierto y lo que falta ya cerró.
+    if (enTableros.length) {
+      const tableros = [...new Set(enTableros.map((v) => `${v.fuente}:${v.idExterno.split("/")[0]}`))];
+      await client.query(
+        `update vacantes set actualizada_en = case when id = any($2::text[]) then $4::timestamptz else 'epoch'::timestamptz end
+          where profile_id = $1 and estado = 'nueva' and split_part(id, '/', 1) = any($3::text[])`,
+        [usuario, enTableros.map((v) => v.id), tableros, ahora.toISOString()],
+      );
+    }
     for (const p of puntuadas) {
       // Una vacante descartada o ya guardada conserva su estado aunque vuelva a aparecer.
       const r = await client.query(
@@ -296,7 +305,7 @@ export async function buscarAhora(usuario: string, ahora = new Date()): Promise<
   const paraPuntuar = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
   // Se busca alrededor de tus herramientas, no solo de los títulos que escribiste; cada hora y cada día rota cuáles van primero.
   const palabras = palabrasDeLaBusqueda(prefs.palabras, terminosDelCv(cv.texto), vueltaDe(ahora));
-  const { vacantes, reporte } = await buscarVacantes(
+  const { vacantes, reporte, enTableros } = await buscarVacantes(
     prefs.fuentes.map((f) => ADAPTADORES[f]),
     { ...consultaDe(prefs, paraPuntuar), palabras },
     ctx,
@@ -304,6 +313,6 @@ export async function buscarAhora(usuario: string, ahora = new Date()): Promise<
   );
   const aprendizaje = await calcularAprendizaje(usuario, ahora);
   const puntuadas = ordenar(vacantes.map((v) => puntuar(v, cv.texto, paraPuntuar, ahora, ajustePorAprendizaje(aprendizaje, v))));
-  const nuevas = await guardarResultados(usuario, puntuadas, reporte, ahora, huellaPuntaje(cv, paraPuntuar, huellaAprendizaje(aprendizaje)));
+  const nuevas = await guardarResultados(usuario, puntuadas, reporte, enTableros, ahora, huellaPuntaje(cv, paraPuntuar, huellaAprendizaje(aprendizaje)));
   return { reporte, encontradas: puntuadas.length, nuevas };
 }

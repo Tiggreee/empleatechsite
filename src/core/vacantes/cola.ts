@@ -1,6 +1,6 @@
 import type { Postulacion } from "../seguimiento/seguimiento";
 import type { VacantePuntuada } from "./busqueda";
-import { FUENTES_DE_EMPRESAS, type FuenteId, type Vacante } from "./vacante";
+import { FUENTES_DE_EMPRESAS, tableroDe, type FuenteId, type Vacante } from "./vacante";
 
 export interface AjustesCola {
   /** Cuántos empleos quieres postular al día. */
@@ -91,6 +91,8 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
   const porFuente = new Map<FuenteId, number>();
   const items: VacantePuntuada[] = [];
   const empresas = new Set<string>();
+  /** Una empresa puede firmar distinto cada vacante («Spin - Job Board External»); su tablero es el mismo. */
+  const tableros = new Set<string>();
   const candidatas = vacantes
     .filter((v) => v.prioridad.recomendacion !== "descartar")
     .sort((a, b) => (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
@@ -99,12 +101,14 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
     if (tomadas[tipo] >= faltan[tipo] || items.includes(v)) return;
     // Una sola vacante por empresa, y ninguna donde ya tienes un proceso abierto.
     const empresa = tipo === "empleo" ? mismaEmpresa(v.vacante.empresa) : "";
-    if (empresa && (empresas.has(empresa) || postulacionEnProceso(postulaciones, empresa))) return;
+    const tablero = tableroDe(v.vacante);
+    if (empresa && (empresas.has(empresa) || (tablero && tableros.has(tablero)) || postulacionEnProceso(postulaciones, empresa))) return;
     const n = porFuente.get(v.vacante.fuente) ?? 0;
     if (n >= ajustes.topePorFuente) return;
     porFuente.set(v.vacante.fuente, n + 1);
     tomadas[tipo]++;
     if (empresa) empresas.add(empresa);
+    if (tablero) tableros.add(tablero);
     items.push(v);
   };
   const apartados = Math.ceil(faltan.empleo / 2);
