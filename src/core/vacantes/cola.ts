@@ -98,6 +98,8 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
     if (empresa) empresas.add(empresa);
     items.push(v);
   }
+  // Primero los empleos: es a lo que vienes; las propuestas freelance son el extra.
+  items.sort((a, b) => Number(a.vacante.tipo === "proyecto") - Number(b.vacante.tipo === "proyecto"));
   return {
     items,
     enviadasHoy: hechas.empleos + hechas.freelance,

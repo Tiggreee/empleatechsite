@@ -20,7 +20,7 @@ import {
 } from "@/core/vacantes/busqueda";
 import { oportunidades, type Oportunidad } from "@/core/vacantes/oportunidades";
 import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarEmpresasNuevas, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
-import { DIAS_VIGENCIA, FUENTES, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
+import { DIAS_SIN_VERLA, DIAS_VIGENCIA, FUENTES, FUENTES_DE_EMPRESAS, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
 import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { calcularAprendizaje } from "./aprendizaje";
@@ -111,7 +111,7 @@ export async function repuntuarSiCambio(usuario: string, ahora = new Date()): Pr
       const v = completarVacante(r.datos_json as Vacante);
       const p = puntuar(v, cv.texto, respuestas, ahora, ajustePorAprendizaje(aprendizaje, v));
       await client.query(
-        `update vacantes set datos_json = $3::jsonb, resumen_json = $4::jsonb, prioridad_json = $5::jsonb, score = $6, huella = $7, actualizada_en = now()
+        `update vacantes set datos_json = $3::jsonb, resumen_json = $4::jsonb, prioridad_json = $5::jsonb, score = $6, huella = $7
           where profile_id = $1 and id = $2`,
         [usuario, r.id, JSON.stringify(v), JSON.stringify(p.resumen), JSON.stringify(p.prioridad), p.prioridad.valor, huella],
       );
@@ -141,11 +141,17 @@ const seMuestra = (v: { paises?: unknown; titulo?: unknown }, f: FiltroLista) =>
   ).ok;
 
 /**
- * Una vacante por revisar caduca a los DIAS_VIGENCIA de publicada (o de encontrada, si la fuente no da fecha). Se sigue
- * guardando, para que un descarte no reaparezca; lo que ya guardaste o descartaste no caduca. En SQL, para que las
- * viejas no ocupen el límite de la lista.
+ * Una vacante por revisar caduca a los DIAS_VIGENCIA de publicada (o de encontrada, si la fuente no da fecha). El
+ * tablero de una empresa solo publica lo que sigue abierto: ahí cuenta cuándo la vimos por última vez, no su antigüedad.
+ * Se sigue guardando, para que un descarte no reaparezca; lo que ya guardaste o descartaste no caduca. En SQL, para que
+ * las viejas no ocupen el límite de la lista.
  */
-const VIGENTE = `(estado <> 'nueva' or coalesce((datos_json->>'publicadaEn')::timestamptz, encontrada_en) > now() - make_interval(days => ${DIAS_VIGENCIA}))`;
+const VIGENTE = `(estado <> 'nueva' or case when fuente in (${FUENTES_DE_EMPRESAS.map((f) => `'${f}'`).join(", ")})
+  then actualizada_en > now() - make_interval(days => ${DIAS_SIN_VERLA})
+  else coalesce((datos_json->>'publicadaEn')::timestamptz, encontrada_en) > now() - make_interval(days => ${DIAS_VIGENCIA}) end)`;
+
+/** Los proyectos freelance llegan por decenas: con su propio límite no le quitan lugar a los empleos. */
+const MAX_PROYECTOS = 60;
 
 export async function listarVacantes(usuario: string, estado: EstadoVacante = "nueva", limite = 200): Promise<VacanteGuardada[]> {
   if (estado === "nueva") await repuntuarSiCambio(usuario);
@@ -153,11 +159,13 @@ export async function listarVacantes(usuario: string, estado: EstadoVacante = "n
   const { rows } = await consulta(
     usuario,
     `select datos_json, resumen_json, prioridad_json, estado, encontrada_en
-       from vacantes
-      where profile_id = $1 and estado = $2 and ${VIGENTE}
-      order by score desc nulls last, encontrada_en desc
-      limit $3`,
-    [usuario, estado, Math.max(1, Math.min(500, limite))],
+       from (select *, datos_json->>'tipo' is not distinct from 'proyecto' as proyecto,
+                    row_number() over (partition by datos_json->>'tipo' is not distinct from 'proyecto' order by score desc nulls last, encontrada_en desc) as lugar
+               from vacantes
+              where profile_id = $1 and estado = $2 and ${VIGENTE}) v
+      where lugar <= case when proyecto then $4::int else $3::int end
+      order by score desc nulls last, encontrada_en desc`,
+    [usuario, estado, Math.max(1, Math.min(500, limite)), estado === "nueva" ? MAX_PROYECTOS : 200],
   );
   return rows.flatMap((r) => {
     const resumen = sanitizarResumen(r.resumen_json);

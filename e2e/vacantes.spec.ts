@@ -88,7 +88,7 @@ test("si cambias tus respuestas, las vacantes se vuelven a puntuar solas", async
   await expect(otra.getByText("Pide nivel senior y tienes 2 años de experiencia (tope 40)")).toBeVisible();
 });
 
-test("una vacante de hace más de 30 días deja de mostrarse y de contar", async ({ page }) => {
+test("una vacante de hace más de 30 días deja de mostrarse; en el tablero de la empresa cuenta si sigue abierta", async ({ page }) => {
   await guardarCv(page);
   await configurarYBuscar(page);
   await expect(page.locator("article")).toHaveCount(3);
@@ -96,12 +96,36 @@ test("una vacante de hace más de 30 días deja de mostrarse y de contar", async
   const base = new pg.Client({ connectionString: urlBaseE2e() });
   await base.connect();
   const vieja = new Date(Date.now() - 60 * 86_400_000).toISOString();
-  const r = await base.query("update vacantes set datos_json = jsonb_set(datos_json, '{publicadaEn}', to_jsonb($1::text)) where datos_json->>'empresa' ilike '%Wizeline%'", [vieja]);
-  await base.end();
-  expect(r.rowCount).toBe(1);
+  const r = await base.query("update vacantes set datos_json = jsonb_set(datos_json, '{publicadaEn}', to_jsonb($1::text)) where estado = 'nueva' returning fuente", [vieja]);
+  expect(r.rowCount).toBe(3);
 
+  // Las tres son viejas. La de Wizeline viene de su tablero de Greenhouse, que solo publica lo que sigue abierto.
   await page.reload();
-  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.getByRole("article", { name: /Wizeline/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Por revisar (1)" })).toBeVisible();
+
+  // Si la búsqueda diaria deja de encontrarla, la cerraron.
+  await base.query("update vacantes set actualizada_en = now() - interval '4 days' where datos_json->>'empresa' ilike '%Wizeline%'");
+  await base.end();
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Por revisar (0)" })).toBeVisible();
   await expect(page.getByRole("article", { name: /Wizeline/ })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Por revisar (2)" })).toBeVisible();
+});
+
+test("muchos proyectos freelance no le quitan lugar a los empleos", async ({ page }) => {
+  await guardarCv(page);
+  await configurarYBuscar(page);
+  const base = new pg.Client({ connectionString: urlBaseE2e() });
+  await base.connect();
+  await base.query(
+    `insert into vacantes (profile_id, id, fuente, datos_json, resumen_json, prioridad_json, score, huella, encontrada_en, actualizada_en)
+     select profile_id, 'freelancer:' || n, 'freelancer', datos_json || jsonb_build_object('id', 'freelancer:' || n, 'fuente', 'freelancer', 'tipo', 'proyecto', 'publicadaEn', now()::text),
+            resumen_json, prioridad_json, 100, huella, now(), now()
+       from (select * from vacantes where datos_json->>'empresa' ilike '%Wizeline%') v, generate_series(1, 250) n`,
+  );
+  await base.end();
+  const { vacantes } = (await (await page.request.get("/api/vacantes?estado=nueva")).json()) as { vacantes: { vacante: { tipo?: string } }[] };
+  expect(vacantes.filter((v) => v.vacante.tipo !== "proyecto")).toHaveLength(3);
+  expect(vacantes.filter((v) => v.vacante.tipo === "proyecto")).toHaveLength(60);
 });
