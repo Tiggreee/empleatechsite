@@ -143,7 +143,7 @@ test.describe("Extensión de Chrome", () => {
     await sitio.getByRole("button", { name: "Armar propuesta con EmpleaTech" }).click();
 
     const cuadro = sitio.locator("#bid");
-    await expect(cuadro).toHaveValue(/^Hi, I read your project "Payments API for an online store"/);
+    await expect(cuadro).toHaveValue(/^Hi, I'm writing about your project "Payments API for an online store"/);
     await expect(cuadro).toHaveValue(/Node\.js/);
     // Sin datos de contacto: las plataformas lo prohíben antes del contrato.
     expect(await cuadro.inputValue()).not.toMatch(/ana\.torres@correo\.mx|\+52/);

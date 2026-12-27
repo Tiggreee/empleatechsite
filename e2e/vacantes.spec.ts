@@ -85,7 +85,7 @@ test("si cambias tus respuestas, las vacantes se vuelven a puntuar solas", async
   await page.goto("/vacantes");
   const otra = page.getByRole("article", { name: /Wizeline/ });
   await otra.getByText("Por qué esta prioridad").click();
-  await expect(otra.getByText("Pide nivel senior y tienes 2 años de experiencia (−10)")).toBeVisible();
+  await expect(otra.getByText("Pide nivel senior y tienes 2 años de experiencia (tope 40)")).toBeVisible();
 });
 
 test("una vacante de hace más de 30 días deja de mostrarse y de contar", async ({ page }) => {

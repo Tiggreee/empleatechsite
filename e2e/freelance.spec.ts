@@ -27,7 +27,7 @@ test.describe("Proyectos freelance", () => {
 
     // Un proyecto de Workana o Upwork, pegado a mano.
     await page.getByLabel("Descripción del proyecto").fill("Necesito una API REST en Node.js con PostgreSQL para cobrar con tarjeta en mi tienda en línea. Idealmente con Docker.");
-    await expect(page.getByRole("textbox", { name: "Propuesta" })).toHaveValue(/^Hola, leí tu proyecto «Necesito una API REST/);
+    await expect(page.getByRole("textbox", { name: "Propuesta" })).toHaveValue(/^Hola, te escribo por tu proyecto «Necesito una API REST/);
     await expect(page.getByRole("textbox", { name: "Propuesta" })).toHaveValue(/en Acme Pagos diseñé una API REST/);
     await expect(page.getByRole("button", { name: "Copiar propuesta" })).toBeVisible();
 
@@ -71,7 +71,7 @@ test.describe("Proyectos freelance", () => {
     await proyecto.getByRole("link", { name: "Preparar propuesta" }).click();
     await expect(page.getByRole("heading", { name: "Propuesta a la medida" })).toBeVisible();
     const texto = page.getByRole("textbox", { name: "Propuesta" });
-    await expect(texto).toHaveValue(/^Hola, leí tu proyecto «API backend para tienda en línea»/);
+    await expect(texto).toHaveValue(/^Hola, te escribo por tu proyecto «API backend para tienda en línea»/);
     await expect(texto).toHaveValue(/Node\.js/);
     await expect(texto).toHaveValue(/Ana Torres$/);
     await expect(page.getByText(/\d+ \/ 1500/)).toBeVisible();
