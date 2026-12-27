@@ -306,6 +306,15 @@ describe("señales de nivel e idioma", () => {
     expect(f2).toMatch(/puesto de entrada y tienes 8 años/);
   });
 
+  it("si pide muchos más años de los que tienes, deja de salir entre las primeras; con uno de diferencia no", () => {
+    const pide = (n: number) => v({ descripcion: `Requisitos: ${n} años de experiencia con Node.js, PostgreSQL y Docker.` });
+    const con = (n: number) => puntuar(pide(n), CV, sanitizarRespuestas({ aniosExperiencia: 2.5 }), AHORA).prioridad;
+    expect(con(5).valor).toBeLessThanOrEqual(45);
+    expect(con(5).recomendacion).not.toBe("postular");
+    expect(con(5).factores.join(" ")).toMatch(/Pide 5 años de experiencia y tienes 2\.5/);
+    expect(con(3).factores.join(" ")).not.toMatch(/tope 45/);
+  });
+
   it("vacante en inglés con inglés básico baja mucho; con avanzado no cambia", () => {
     const basico = puntuar(v({ descripcion: EN }), CV, sanitizarRespuestas({ nivelIngles: "basico" }), AHORA);
     const avanzado = puntuar(v({ descripcion: EN }), CV, sanitizarRespuestas({ nivelIngles: "avanzado" }), AHORA);

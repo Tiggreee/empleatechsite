@@ -171,7 +171,7 @@ const NIVEL_ENTRADA = /\b(junior|jr|intern|internship|trainee|practicante|practi
  * FNV-1a de 32 bits: basta para detectar cambios, no es criptográfico.
  */
 /** Súbela cuando cambie cómo se puntúa: las vacantes guardadas se vuelven a puntuar solas. */
-const VERSION_PUNTAJE = 7;
+const VERSION_PUNTAJE = 8;
 
 /** Reglas del radar que no aplican al ordenar vacantes (ver detectarAlertas). */
 const OMITIR_EN_BUSQUEDA = ["sin-rango-salarial"] as const;
@@ -257,6 +257,12 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   } else if (anios !== undefined && NIVEL_ENTRADA.test(tituloPlegado) && anios >= 4) {
     valor -= 5;
     factores.push(`Es un puesto de entrada y tienes ${anios} años de experiencia (−5)`);
+  }
+  // Si pide bastantes más años de los que tienes, no va entre las primeras aunque coincidan las herramientas.
+  const pedidos = analisis.experiencia?.aniosPedidos;
+  if (anios !== undefined && pedidos && pedidos - anios > 1) {
+    tope = Math.min(tope, 45);
+    factores.push(`Pide ${pedidos} años de experiencia y tienes ${anios} (tope 45)`);
   }
   // Idioma de la vacante contra tu nivel de inglés.
   if (detectarIdioma(prep(`${v.titulo}\n${v.descripcion}`).folded) === "en") {
