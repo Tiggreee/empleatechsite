@@ -5,7 +5,7 @@ import { MAX_EMPRESAS, MAX_FUENTES_ACTIVAS, esFuenteFreelance, type Consulta, ty
 import { FUENTES, type FuenteId } from "./vacante";
 
 export interface PreferenciasBusqueda {
-  /** Hasta 5 plataformas de empleo activas, más las de proyectos freelance que quieras. */
+  /** Hasta MAX_FUENTES_ACTIVAS plataformas de empleo activas, más las de proyectos freelance que quieras. */
   fuentes: FuenteId[];
   palabras: string[];
   soloRemoto: boolean;
@@ -18,31 +18,41 @@ export interface PreferenciasBusqueda {
   metaDiaria: number;
   metaFreelance: number;
   topePorFuente: number;
-  /** Con qué versión de la lista inicial de empresas se guardaron (ver sumarEmpresasNuevas). */
+  /** Con qué versión de la lista inicial de empresas se guardaron (ver sumarNovedades). */
   catalogoEmpresas?: number;
 }
 
-/** Súbela al agregar empresas a la lista inicial: quien ya guardó sus preferencias las recibe una sola vez. */
-const CATALOGO_EMPRESAS = 2;
+/** Súbela al agregar empresas o plataformas a la lista inicial: quien ya guardó sus preferencias las recibe una sola vez. */
+const CATALOGO_EMPRESAS = 3;
 
-/**
- * Suma a unas preferencias guardadas con una lista anterior las empresas agregadas después. Respeta lo que quitaste (solo
- * entran las nuevas) y no rellena una plataforma que dejaste sin empresas.
- */
-export function sumarEmpresasNuevas(guardadas: unknown, nuevas: Record<FuenteDeEmpresas, string[]>): unknown {
-  if (typeof guardadas !== "object" || guardadas === null) return guardadas;
-  const o = guardadas as { catalogoEmpresas?: unknown; empresas?: Partial<Record<FuenteDeEmpresas, unknown>> };
-  if (o.catalogoEmpresas === CATALOGO_EMPRESAS || !o.empresas) return guardadas;
-  const empresas = { ...o.empresas };
-  for (const k of Object.keys(nuevas) as FuenteDeEmpresas[]) {
-    const tuyas = empresas[k];
-    if (Array.isArray(tuyas) && tuyas.length) empresas[k] = [...new Set([...tuyas, ...nuevas[k]])];
-  }
-  return { ...o, empresas };
+/** Lo que se agregó a la lista inicial en una versión del catálogo. */
+export interface Novedad {
+  version: number;
+  empresas: Partial<Record<FuenteDeEmpresas, string[]>>;
+  fuentes?: FuenteId[];
 }
 
-/** Arranque sensato para LatAm: dos fuentes de la región, dos remotas y los tableros oficiales de empresas. */
-export const FUENTES_INICIALES: FuenteId[] = ["getonboard", "jobicy", "remotive", "remoteok", "greenhouse"];
+/**
+ * Suma a unas preferencias guardadas con una lista anterior las empresas y plataformas agregadas después. Respeta lo que
+ * quitaste (solo entra lo posterior a tu versión) y no rellena una plataforma que dejaste sin empresas.
+ */
+export function sumarNovedades(guardadas: unknown, novedades: Novedad[]): unknown {
+  if (typeof guardadas !== "object" || guardadas === null) return guardadas;
+  const o = guardadas as { catalogoEmpresas?: unknown; fuentes?: unknown; empresas?: Partial<Record<FuenteDeEmpresas, unknown>> };
+  if (o.catalogoEmpresas === CATALOGO_EMPRESAS || !o.empresas) return guardadas;
+  const tuVersion = typeof o.catalogoEmpresas === "number" ? o.catalogoEmpresas : 1;
+  const pendientes = novedades.filter((n) => n.version > tuVersion);
+  const empresas = { ...o.empresas };
+  for (const k of Object.keys(empresas) as FuenteDeEmpresas[]) {
+    const tuyas = empresas[k];
+    if (Array.isArray(tuyas) && tuyas.length) empresas[k] = [...new Set([...tuyas, ...pendientes.flatMap((n) => n.empresas[k] ?? [])])];
+  }
+  const fuentes = Array.isArray(o.fuentes) ? [...new Set([...o.fuentes, ...pendientes.flatMap((n) => n.fuentes ?? [])])] : o.fuentes;
+  return { ...o, empresas, fuentes };
+}
+
+/** Todas las gratuitas con vacantes para LatAm: elegir plataformas es opcional, no un requisito para tener una buena lista. */
+export const FUENTES_INICIALES: FuenteId[] = ["getonboard", "himalayas", "jobicy", "remotive", "remoteok", "greenhouse", "lever", "ashby"];
 
 const TOKEN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 

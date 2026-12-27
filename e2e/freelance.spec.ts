@@ -45,13 +45,13 @@ test.describe("Proyectos freelance", () => {
     await expect(page.getByLabel("Estado en Workana")).toHaveValue("registrado");
   });
 
-  test("se activan aparte de las 5 plataformas de empleo, se puntúan y llevan a una propuesta lista para pegar", async ({ page }) => {
+  test("se activan aparte de las plataformas de empleo, se puntúan y llevan a una propuesta lista para pegar", async ({ page }) => {
     await guardarCv(page);
 
     await page.goto("/vacantes");
     await page.getByLabel("Puestos o palabras clave").fill("Backend Developer");
-    // Las 5 plataformas de empleo ya están elegidas; las de freelance siguen disponibles.
-    await expect(page.getByText("(5 de 5)")).toBeVisible();
+    // Las plataformas de empleo gratuitas ya están elegidas; las de freelance siguen disponibles.
+    await expect(page.getByText("(8 de 9)")).toBeVisible();
     const freelance = page.getByRole("group", { name: /Proyectos freelance/ });
     await freelance.getByRole("checkbox", { name: /Freelancer\.com/ }).check();
     await freelance.getByRole("checkbox", { name: /Braintrust/ }).check();

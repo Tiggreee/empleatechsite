@@ -1,4 +1,5 @@
 import type { ContextoFuente, FuenteDeEmpresas, FuenteVacantes, Http } from "@/core/vacantes/fuentes";
+import type { Novedad } from "@/core/vacantes/preferencias";
 import type { FuenteId } from "@/core/vacantes/vacante";
 import { arbeitnow, getOnBoard, himalayas, jobicy, remoteOk, remotive } from "./agregadores";
 import { adzuna, jooble, usaJobs } from "./con-clave";
@@ -33,7 +34,7 @@ const EMPRESAS_V1: Record<FuenteDeEmpresas, string[]> = {
  * Agregadas el 2026-12-03, cada una con al menos una vacante de tecnología en México, LatAm/Américas o remota mundial
  * según su API pública ese día. Primero las que más tenían.
  */
-export const EMPRESAS_AGREGADAS: Record<FuenteDeEmpresas, string[]> = {
+const EMPRESAS_AGREGADAS: Record<FuenteDeEmpresas, string[]> = {
   greenhouse: [
     "canonical", "alpaca", "caylent", "dropbox", "customerio", "platacard", "circleci", "lyft", "scopely", "crunchyroll", "cognite",
     "ninjaone", "cloudbeds", "doitintl", "mixpanel", "salesloft", "coursera", "justworks", "getnet", "bugcrowd", "prolific", "turing",
@@ -42,11 +43,24 @@ export const EMPRESAS_AGREGADAS: Record<FuenteDeEmpresas, string[]> = {
   ashby: ["truelogic", "nubank", "railway", "clickhouse", "resend", "nelo", "toku", "aplazo", "percona", "addi", "elevenlabs", "sardine", "cognition", "lambda"],
 };
 
+/** Agregadas el 2026-12-27 con el mismo criterio, entre 508 empresas revisadas. */
+const EMPRESAS_V3: Record<FuenteDeEmpresas, string[]> = {
+  greenhouse: ["opentable", "samsara", "datadog", "verkada", "vtex"],
+  lever: ["airtm"],
+  ashby: ["silver", "skydropx"],
+};
+
+/** Lo agregado en cada versión del catálogo, para quien ya tenía sus preferencias guardadas (ver sumarNovedades). */
+export const NOVEDADES: Novedad[] = [
+  { version: 2, empresas: EMPRESAS_AGREGADAS },
+  { version: 3, empresas: EMPRESAS_V3, fuentes: ["getonboard", "himalayas", "greenhouse", "lever", "ashby"] },
+];
+
 /** Tableros para empezar; el usuario puede cambiarlos. */
 export const EMPRESAS_INICIALES: Record<FuenteDeEmpresas, string[]> = {
-  greenhouse: [...EMPRESAS_V1.greenhouse, ...EMPRESAS_AGREGADAS.greenhouse],
-  lever: [...EMPRESAS_V1.lever, ...EMPRESAS_AGREGADAS.lever],
-  ashby: [...EMPRESAS_V1.ashby, ...EMPRESAS_AGREGADAS.ashby],
+  greenhouse: [...EMPRESAS_V1.greenhouse, ...EMPRESAS_AGREGADAS.greenhouse, ...EMPRESAS_V3.greenhouse],
+  lever: [...EMPRESAS_V1.lever, ...EMPRESAS_AGREGADAS.lever, ...EMPRESAS_V3.lever],
+  ashby: [...EMPRESAS_V1.ashby, ...EMPRESAS_AGREGADAS.ashby, ...EMPRESAS_V3.ashby],
 };
 
 const CLAVES = ["ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "USAJOBS_API_KEY", "USAJOBS_EMAIL"] as const;

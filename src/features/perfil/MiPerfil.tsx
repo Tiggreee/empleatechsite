@@ -181,6 +181,11 @@ function FormRespuestas({ inicial, cv, onGuardar }: { inicial: Respuestas; cv: P
         </select>
       </Pregunta>
 
+      <Pregunta titulo="¿Has trabajado, tienes familiares o te recomendó alguien en las empresas a las que postulas?">
+        <p className="mb-2 text-xs text-tenue">Muchos formularios lo preguntan. Con «No» lo contestamos por ti; con «Sí» te lo dejamos en cada uno.</p>
+        <SiNo nombre="Relación con las empresas" valor={r.relacionConEmpresas} onCambio={(relacionConEmpresas) => cambiar({ relacionConEmpresas })} />
+      </Pregunta>
+
       <details className="border-t border-linea pt-4">
         <summary className="cursor-pointer text-sm text-cian">Encuesta voluntaria de diversidad (formularios de EE. UU.)</summary>
         <p className="mt-2 text-xs text-tenue">Es opcional y no afecta tu postulación. Por defecto respondemos «Prefiero no decir».</p>

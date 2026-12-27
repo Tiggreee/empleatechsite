@@ -37,6 +37,7 @@ test.describe("Vacantes de hoy", () => {
     await expect(cola).toHaveCount(2);
     await expect(page.getByRole("article", { name: /Estafa Rápida/ })).toHaveCount(0);
     await expect(page.getByText("0 de 10 empleos")).toBeVisible();
+    await expect(page.getByText("Hoy hay 2 que sí encajan contigo. No completamos tu meta con las que no.")).toBeVisible();
 
     const wizeline = page.getByRole("article", { name: /Wizeline/ });
     await expect(wizeline.getByRole("link", { name: "Abrir formulario ↗" })).toHaveAttribute("href", "https://job-boards.greenhouse.io/wizeline/jobs/555");

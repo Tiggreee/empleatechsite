@@ -19,14 +19,14 @@ import {
   type VacantePuntuada,
 } from "@/core/vacantes/busqueda";
 import { oportunidades, type Oportunidad } from "@/core/vacantes/oportunidades";
-import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarEmpresasNuevas, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
+import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarNovedades, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
 import { DIAS_SIN_VERLA, DIAS_VIGENCIA, FUENTES, FUENTES_DE_EMPRESAS, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
 import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
 import { calcularAprendizaje } from "./aprendizaje";
 import { loadState } from "./app-state";
 import { comoUsuario, consulta } from "./db";
-import { ADAPTADORES, EMPRESAS_AGREGADAS, EMPRESAS_INICIALES, contextoReal } from "./fuentes";
+import { ADAPTADORES, EMPRESAS_INICIALES, NOVEDADES, contextoReal } from "./fuentes";
 import { contextoFalso } from "./fuentes/falsas";
 
 export const ESTADOS_VACANTE = ["nueva", "guardada", "descartada"] as const;
@@ -67,7 +67,7 @@ export async function leerPreferencias(usuario: string): Promise<PreferenciasBus
   const cv = activo ? estructuradoDe(activo) : undefined;
   const base = preferenciasIniciales(cv, respuestasConElCv(perfil.respuestas, cv, new Date()), EMPRESAS_INICIALES);
   const guardadas = fila.rows[0]?.busqueda_json;
-  return guardadas && Object.keys(guardadas).length ? sanitizarPreferencias(sumarEmpresasNuevas(guardadas, EMPRESAS_AGREGADAS), base) : base;
+  return guardadas && Object.keys(guardadas).length ? sanitizarPreferencias(sumarNovedades(guardadas, NOVEDADES), base) : base;
 }
 
 export async function guardarPreferencias(usuario: string, crudo: unknown): Promise<PreferenciasBusqueda> {
@@ -305,14 +305,15 @@ export async function buscarAhora(usuario: string, ahora = new Date()): Promise<
   const paraPuntuar = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
   // Se busca alrededor de tus herramientas, no solo de los títulos que escribiste; cada hora y cada día rota cuáles van primero.
   const palabras = palabrasDeLaBusqueda(prefs.palabras, terminosDelCv(cv.texto), vueltaDe(ahora));
+  const aprendizaje = await calcularAprendizaje(usuario, ahora);
+  const puntuada = (v: Vacante) => puntuar(v, cv.texto, paraPuntuar, ahora, ajustePorAprendizaje(aprendizaje, v));
   const { vacantes, reporte, enTableros } = await buscarVacantes(
     prefs.fuentes.map((f) => ADAPTADORES[f]),
     { ...consultaDe(prefs, paraPuntuar), palabras },
     ctx,
-    { ultimaConsulta: ultimas },
+    { ultimaConsulta: ultimas, afinidad: (v) => puntuada(v).prioridad.valor ?? 0 },
   );
-  const aprendizaje = await calcularAprendizaje(usuario, ahora);
-  const puntuadas = ordenar(vacantes.map((v) => puntuar(v, cv.texto, paraPuntuar, ahora, ajustePorAprendizaje(aprendizaje, v))));
+  const puntuadas = ordenar(vacantes.map(puntuada));
   const nuevas = await guardarResultados(usuario, puntuadas, reporte, enTableros, ahora, huellaPuntaje(cv, paraPuntuar, huellaAprendizaje(aprendizaje)));
   return { reporte, encontradas: puntuadas.length, nuevas };
 }

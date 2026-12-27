@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sanitizarRespuestas } from "../perfil/respuestas";
 import { coincidePalabras, habilidadesFaltantes, palabraClave, puntuar } from "./busqueda";
 import { MAX_FUENTES_ACTIVAS, esFuenteFreelance } from "./fuentes";
+import { FUENTES } from "./vacante";
 import { FUENTES_INICIALES, sanitizarPreferencias, type PreferenciasBusqueda } from "./preferencias";
 import { crearVacante, type Vacante } from "./vacante";
 
@@ -96,8 +97,8 @@ describe("plataformas freelance en las preferencias", () => {
   it("son un extra: no cuentan contra el tope de plataformas de empleo", () => {
     expect(esFuenteFreelance("freelancer")).toBe(true);
     expect(esFuenteFreelance("remotive")).toBe(false);
-    const p = sanitizarPreferencias({ fuentes: ["remotive", "jobicy", "lever", "ashby", "adzuna", "jooble", "freelancer", "braintrust"] }, base);
+    const p = sanitizarPreferencias({ fuentes: [...FUENTES] }, base);
     expect(p.fuentes.filter((f) => !esFuenteFreelance(f))).toHaveLength(MAX_FUENTES_ACTIVAS);
-    expect(p.fuentes).toEqual(["remotive", "jobicy", "lever", "ashby", "adzuna", "freelancer", "braintrust"]);
+    expect(p.fuentes.slice(-2)).toEqual(["freelancer", "braintrust"]);
   });
 });

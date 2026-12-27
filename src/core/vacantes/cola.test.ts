@@ -33,12 +33,12 @@ describe("cola diaria", () => {
     expect(cola.items.map((x) => x.vacante.empresa)).toEqual(["Acme 2"]);
   });
 
-  it("aparta la mitad del día para las que llena la extensión, aunque otras puntúen más", () => {
+  it("primero las que llena la extensión, aunque otras puntúen más", () => {
     const aMano = Array.from({ length: 10 }, (_, i) => vp(`m${i}`, "getonboard"));
     const llenables = Array.from({ length: 4 }, (_, i) => vp(`g${i}`, "greenhouse", "Requisitos: Node.js, PostgreSQL, Docker, Kafka y Redis."));
     expect(Math.max(...llenables.map((x) => x.prioridad.valor!))).toBeLessThan(aMano[0].prioridad.valor!);
     const cola = armarCola([...aMano, ...llenables], [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY);
-    expect(cola.items.map((x) => x.vacante.fuente)).toEqual(["getonboard", "getonboard", "getonboard", "greenhouse", "greenhouse", "greenhouse"]);
+    expect(cola.items.map((x) => x.vacante.fuente)).toEqual(["getonboard", "getonboard", "greenhouse", "greenhouse", "greenhouse", "greenhouse"]);
     // Sin ninguna que llenar, el día se completa con las demás.
     expect(armarCola(aMano, [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY).items).toHaveLength(6);
   });
@@ -97,6 +97,13 @@ describe("cola diaria", () => {
     const fraude = vp("f", "remotive", "Node.js. Requiere inversión inicial de $2,000 para tu kit. Envía tu CURP y tu INE por WhatsApp. Solo comisiones.");
     expect(fraude.prioridad.recomendacion).toBe("descartar");
     expect(armarCola([fraude, vp("ok", "remotive")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY).items.map((x) => x.vacante.idExterno)).toEqual(["ok"]);
+  });
+
+  it("no completa la meta con vacantes que no encajan ni con las que no se pudieron analizar", () => {
+    const con = (id: string, valor: number | null) => ({ ...vp(id, "greenhouse"), prioridad: { ...vp(id, "greenhouse").prioridad, valor, recomendacion: "revisar" as const } });
+    const cola = armarCola([con("a", 80), con("b", 55), con("c", 45), con("d", null)], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(cola.items.map((x) => x.vacante.idExterno)).toEqual(["a"]);
+    expect(cola.faltanHoy).toBe(10);
   });
 
   it("explica en una línea por qué encaja", () => {

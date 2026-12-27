@@ -4,7 +4,7 @@ import type { FuenteId, Vacante } from "./vacante";
 export type FuenteDeEmpresas = Extract<FuenteId, "greenhouse" | "lever" | "ashby">;
 
 /** Tableros de empresas que se consultan como máximo en cada plataforma. */
-export const MAX_EMPRESAS = 50;
+export const MAX_EMPRESAS = 60;
 
 export interface Consulta {
   /** Palabras del puesto buscado («backend», «node», «data analyst»…). Basta con que coincida una. */
@@ -187,6 +187,6 @@ export const INFO_FUENTES: Record<FuenteId, InfoFuente> = {
 };
 
 /** Máximo de plataformas de empleo activas a la vez: el usuario elige las que más le sirven. Las de freelance van aparte. */
-export const MAX_FUENTES_ACTIVAS = 5;
+export const MAX_FUENTES_ACTIVAS = 9;
 
 export const esFuenteFreelance = (id: FuenteId): boolean => INFO_FUENTES[id]?.freelance === true;

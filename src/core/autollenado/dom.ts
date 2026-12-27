@@ -1,4 +1,4 @@
-import { clasificar, elegirOpcion, idiomaDelFormulario, montoSalario, normalizarEtiqueta, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
+import { clasificar, elegirOpcion, idiomaDelFormulario, montoSalario, normalizarEtiqueta, valorSiNo, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
 import { MARCA_IA } from "./respuestaIa";
 
 type Tipo = "texto" | "area" | "numero" | "fecha" | "select" | "radio" | "checkbox" | "archivo" | "combobox";
@@ -63,6 +63,9 @@ export function etiquetaDe(el: HTMLElement): string {
   if (texto(lf)) return limpiar(texto(lf));
   const tipo = el.getAttribute("type");
   const envolvente = el.closest("label");
+  // Lever mete en la misma etiqueta los avisos de su buscador de ciudades: la pregunta es solo el título.
+  const titulo = envolvente?.querySelector(".application-label");
+  if (titulo && texto(titulo)) return limpiar(texto(titulo));
   if (envolvente && tipo !== "radio" && tipo !== "checkbox" && texto(envolvente)) return limpiar(texto(envolvente));
   const aria = el.getAttribute("aria-label");
   if (aria?.trim()) return limpiar(aria);
@@ -171,7 +174,7 @@ export function escanear(raiz: ParentNode): Control[] {
       tag === "select" ? "select"
       : tag === "textarea" ? "area"
       : tipoAttr === "file" ? "archivo"
-      : el.getAttribute("role") === "combobox" ? "combobox"
+      : el.getAttribute("role") === "combobox" || el.matches(BUSCADOR_LEVER) ? "combobox"
       : tipoAttr === "number" ? "numero"
       : tipoAttr === "date" ? "fecha"
       : "texto";
@@ -202,6 +205,8 @@ export function escanear(raiz: ParentNode): Control[] {
   return controles;
 }
 
+/** El buscador de ciudades de Lever: lo escrito no vale hasta elegir una sugerencia, que guarda en un campo oculto. */
+const BUSCADOR_LEVER = "input.location-input";
 const SI_NO = ".ashby-application-form-input-yesno";
 const marcada = (el: HTMLElement) => (el as HTMLInputElement).checked || el.getAttribute("aria-pressed") === "true";
 
@@ -284,6 +289,12 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
       return c.opciones[i].el.tagName === "BUTTON" || marcada(c.opciones[i].el);
     }
     case "checkbox":
+      // «Current role» en el historial de Greenhouse no acepta nada: dice que sigues en ese empleo.
+      if (/^current-role-0/.test(c.nombre) && d.empleo?.inicio && !d.empleo.fin) {
+        c.el.click();
+        return marcada(c.el);
+      }
+      return false;
     case "combobox":
       // Las casillas (a menudo aceptar términos) quedan siempre para ti; las listas a la medida se abren después, en
       // `elegirSugerencias` y `elegirListas`, porque hay que esperar a que la página muestre sus opciones.
@@ -292,6 +303,10 @@ function llenarControl(c: Control, d: DatosAutollenado, archivos: Archivos, idio
       const aprendida = d.aprendidas[normalizarEtiqueta(c.etiqueta)];
       const soloMonto = c.campo === "salario" && aprendida === undefined && (montoSolo || c.tipo === "numero" || SOLO_NUMEROS.test(normalizarEtiqueta(c.etiqueta)));
       let v = soloMonto ? montoSalario(d, c.etiqueta) : (aprendida ?? (c.campo ? valorTexto(c.campo, d, idioma, hoy) : undefined));
+      if (v === undefined && c.tipo === "texto" && c.campo) {
+        const siNo = valorSiNo(c.campo, d, c.etiqueta);
+        if (siNo !== undefined) v = siNo ? (idioma === "es" ? "Sí" : "Yes") : "No";
+      }
       if (v === undefined) return false;
       if (c.tipo === "numero") v = v.replace(/[^\d.]/g, "");
       if (c.tipo === "fecha" && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
@@ -317,6 +332,8 @@ export function llenarFormulario(raiz: ParentNode, d: DatosAutollenado, archivos
   });
 }
 
+const SUGERENCIA = "[role='option'], .dropdown-location";
+
 /**
  * Buscadores (ubicación y similares): escribe lo que contestaste antes, o tu ciudad, y elige la sugerencia igual a tu
  * respuesta; si no la hay, la de tu país; si no, la primera. Sin sugerencias, el campo queda vacío. Devuelve cuántos llenó.
@@ -328,25 +345,29 @@ export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espe
   for (const c of escanear(doc)) {
     if (c.tipo !== "combobox" || tieneValor(c)) continue;
     const aprendida = d.aprendidas[normalizarEtiqueta(c.etiqueta)];
-    const buscar = aprendida ?? (c.campo === "ubicacion" || c.campo === "ciudad" ? d.ciudad : undefined);
+    const buscar = aprendida ?? (c.campo === "ubicacion" || c.campo === "ciudad" ? d.ciudad : c.campo === "escuela" ? d.estudios?.escuela : undefined);
     if (!buscar) continue;
     // La página puede tener otras listas (en Greenhouse, los países del teléfono): solo cuentan las de este campo.
-    const previas = new Set(doc.querySelectorAll("[role='option']"));
+    const previas = new Set(doc.querySelectorAll(SUGERENCIA));
     const propias = () => {
       const lista = doc.getElementById(c.el.getAttribute("aria-controls") ?? c.el.getAttribute("aria-owns") ?? "");
-      const todas = Array.from((lista ?? doc).querySelectorAll<HTMLElement>("[role='option']"));
+      const todas = Array.from((lista ?? doc).querySelectorAll<HTMLElement>(SUGERENCIA));
       return lista ? todas : todas.filter((o) => !previas.has(o));
     };
+    // react-select no muestra sugerencias si su lista no se abrió antes con un clic.
+    await pulsar(abridorDe(c.el) ?? c.el);
     c.el.focus();
     fijar(c.el, buscar.split(",")[0]);
     c.el.dispatchEvent(new Event("input", { bubbles: true })); // sin «blur»: cerraría las sugerencias
+    // El buscador de Lever no escucha «input» sino las teclas.
+    for (const tipo of ["keydown", "keyup"]) c.el.dispatchEvent(new KeyboardEvent(tipo, { bubbles: true, key: buscar.at(-1) }));
     let opciones: HTMLElement[] = [];
     for (let t = 0; !opciones.length && t < espera; t += 250) {
       await new Promise((r) => setTimeout(r, 250));
       opciones = propias();
     }
     const con = (f: (s: string) => boolean) => opciones.find((o) => f(normalizarEtiqueta(texto(o))));
-    const elegir = () => (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? con((s) => paises.some((p) => s.includes(p))) ?? opciones[0];
+    const elegir = () => (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? (c.campo === "escuela" ? con((s) => s === normalizarEtiqueta(buscar)) : (con((s) => paises.some((p) => s.includes(p))) ?? opciones[0]));
     // La lista se redibuja mientras llegan resultados y el clic puede caer en una opción que ya no existe: se confirma
     // que quedó elegida y, si no, se intenta con la lista de ese momento.
     let elegida = false;
@@ -437,6 +458,7 @@ export async function elegirListas(doc: Document, d: DatosAutollenado, espera = 
 
 /** Lo elegido en un buscador: en el propio campo o, en los de Greenhouse, en una etiqueta a un lado. */
 function elegidoEn(el: HTMLElement): string {
+  if (el.matches(BUSCADOR_LEVER)) return el.parentElement?.querySelector<HTMLInputElement>("input[name='selectedLocation']")?.value ? (el as HTMLInputElement).value.trim() : "";
   const aparte = el.closest("[class*='control']")?.querySelector("[class*='single-value'], [class*='singleValue'], [class*='multi-value']");
   // En react-select (Greenhouse) lo escrito no cuenta hasta elegir una opción.
   if (el.classList.contains("select__input")) return texto(aparte);

@@ -53,6 +53,8 @@ export interface Respuestas {
   requierePatrocinio?: boolean;
   aniosExperiencia?: number;
   nivelIngles?: NivelIngles;
+  /** false: declaraste que no has trabajado, ni tienes familiares o quien te recomiende, en las empresas a las que postulas. */
+  relacionConEmpresas?: boolean;
   diversidad: Diversidad;
 }
 
@@ -143,6 +145,7 @@ export function sanitizarRespuestas(crudo: unknown): Respuestas {
     r.aniosExperiencia = Math.round(o.aniosExperiencia * 2) / 2;
   }
   r.nivelIngles = de(NIVELES_INGLES, o.nivelIngles);
+  r.relacionConEmpresas = bool(o.relacionConEmpresas);
 
   const d = o.diversidad as Record<string, unknown> | undefined;
   if (d && typeof d === "object") {
