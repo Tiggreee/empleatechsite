@@ -19,7 +19,7 @@ import {
   type VacantePuntuada,
 } from "@/core/vacantes/busqueda";
 import { oportunidades, type Oportunidad } from "@/core/vacantes/oportunidades";
-import { consultaDe, preferenciasIniciales, sanitizarPreferencias, sumarNovedades, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
+import { consultaDe, palabrasConElCv, preferenciasIniciales, sanitizarPreferencias, sumarNovedades, type PreferenciasBusqueda } from "@/core/vacantes/preferencias";
 import { DIAS_SIN_VERLA, DIAS_VIGENCIA, FUENTES, FUENTES_DE_EMPRESAS, completarVacante, type FuenteId, type Vacante } from "@/core/vacantes/vacante";
 import type { Prioridad } from "@/core/seguimiento/prioridad";
 import { ajustePorAprendizaje, huellaAprendizaje } from "@/core/aprendizaje/aprendizaje";
@@ -144,9 +144,9 @@ const seMuestra = (v: { paises?: unknown; titulo?: unknown }, f: FiltroLista) =>
  * Una vacante por revisar caduca a los DIAS_VIGENCIA de publicada (o de encontrada, si la fuente no da fecha). El
  * tablero de una empresa solo publica lo que sigue abierto: ahí cuenta cuándo la vimos por última vez, no su antigüedad.
  * Se sigue guardando, para que un descarte no reaparezca; lo que ya guardaste o descartaste no caduca. En SQL, para que
- * las viejas no ocupen el límite de la lista.
+ * las viejas no ocupen el límite de la lista. Las que llegaron de una plataforma que ya no usamos tampoco salen.
  */
-const VIGENTE = `(estado <> 'nueva' or case when fuente in (${FUENTES_DE_EMPRESAS.map((f) => `'${f}'`).join(", ")})
+const VIGENTE = `(estado <> 'nueva' or fuente in (${FUENTES.map((f) => `'${f}'`).join(", ")}) and case when fuente in (${FUENTES_DE_EMPRESAS.map((f) => `'${f}'`).join(", ")})
   then actualizada_en > now() - make_interval(days => ${DIAS_SIN_VERLA})
   else coalesce((datos_json->>'publicadaEn')::timestamptz, encontrada_en) > now() - make_interval(days => ${DIAS_VIGENCIA}) end)`;
 
@@ -304,7 +304,7 @@ export async function buscarAhora(usuario: string, ahora = new Date()): Promise<
   // Sin países declarados se busca con el de tu CV: traer vacantes que piden vivir en otro país solo llena la lista.
   const paraPuntuar = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
   // Se busca alrededor de tus herramientas, no solo de los títulos que escribiste; cada hora y cada día rota cuáles van primero.
-  const palabras = palabrasDeLaBusqueda(prefs.palabras, terminosDelCv(cv.texto), vueltaDe(ahora));
+  const palabras = palabrasDeLaBusqueda(palabrasConElCv(prefs.palabras, estructuradoDe(cv)), terminosDelCv(cv.texto), vueltaDe(ahora));
   const aprendizaje = await calcularAprendizaje(usuario, ahora);
   const puntuada = (v: Vacante) => puntuar(v, cv.texto, paraPuntuar, ahora, ajustePorAprendizaje(aprendizaje, v));
   const { vacantes, reporte, enTableros } = await buscarVacantes(

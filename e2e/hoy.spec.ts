@@ -1,4 +1,6 @@
+import pg from "pg";
 import { expect, test, type Page } from "./base";
+import { urlBaseE2e } from "./preparar-base";
 
 const CV = `Ana Torres
 Desarrolladora Backend
@@ -22,6 +24,18 @@ async function colaConVacantes(page: Page) {
   // Las palabras de búsqueda salen del perfil («Desarrolladora Backend»): no hay que configurar nada.
   await page.getByRole("button", { name: "Buscar vacantes" }).click();
   await expect(page.getByText(/Encontramos \d+ vacantes? nuevas?/)).toBeVisible();
+  // Una segunda empresa con su propio formulario, para poder enviar una y saltar otra.
+  const base = new pg.Client({ connectionString: urlBaseE2e() });
+  await base.connect();
+  await base.query(
+    `insert into vacantes (profile_id, id, fuente, datos_json, resumen_json, prioridad_json, score, huella, encontrada_en, actualizada_en)
+     select profile_id, 'lever:andes/1', 'lever',
+            datos_json || '{"id":"lever:andes/1","idExterno":"andes/1","fuente":"lever","ats":"lever","titulo":"Backend Engineer","empresa":"Andes Software","url":"https://jobs.lever.co/andes/1"}'::jsonb,
+            resumen_json, prioridad_json, score, huella, now(), now()
+       from vacantes where datos_json->>'empresa' ilike '%Wizeline%'`,
+  );
+  await base.end();
+  await page.reload();
 }
 
 test.describe("Vacantes de hoy", () => {
@@ -35,9 +49,11 @@ test.describe("Vacantes de hoy", () => {
     await colaConVacantes(page);
     const cola = page.getByRole("list").getByRole("article");
     await expect(cola).toHaveCount(2);
+    // Nodo Pagos encaja, pero se postula en la página de una bolsa de trabajo.
+    await expect(page.getByRole("article", { name: /Nodo Pagos/ })).toHaveCount(0);
     await expect(page.getByRole("article", { name: /Estafa Rápida/ })).toHaveCount(0);
     await expect(page.getByText("0 de 10 empleos")).toBeVisible();
-    await expect(page.getByText("Hoy hay 2 que sí encajan contigo. No completamos tu meta con las que no.")).toBeVisible();
+    await expect(page.getByText("Hoy hay 2 que sí encajan contigo y abren directo la solicitud. No completamos tu meta con las que no.")).toBeVisible();
 
     const wizeline = page.getByRole("article", { name: /Wizeline/ });
     await expect(wizeline.getByRole("link", { name: "Abrir formulario ↗" })).toHaveAttribute("href", "https://job-boards.greenhouse.io/wizeline/jobs/555");
@@ -48,7 +64,7 @@ test.describe("Vacantes de hoy", () => {
     await expect(page.getByText("1 de 10 empleos")).toBeVisible();
     await expect(cola).toHaveCount(1);
 
-    await page.getByRole("article", { name: /Nodo Pagos/ }).getByRole("button", { name: "Saltar" }).click();
+    await page.getByRole("article", { name: /Andes Software/ }).getByRole("button", { name: "Saltar" }).click();
     await expect(cola).toHaveCount(0);
 
     await page.goto("/postulaciones");

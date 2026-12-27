@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { leerPerfil } from "../perfil/estructurado";
 import { sanitizarRespuestas } from "../perfil/respuestas";
 import { MAX_EMPRESAS } from "./fuentes";
-import { FUENTES_INICIALES, consultaDe, palabrasDelPerfil, preferenciasIniciales, sanitizarPreferencias, sumarNovedades, type Novedad } from "./preferencias";
+import { FUENTES_INICIALES, consultaDe, palabrasConElCv, palabrasDelPerfil, preferenciasIniciales, sanitizarPreferencias, sumarNovedades, type Novedad } from "./preferencias";
 
 const EMPRESAS = { greenhouse: ["gitlab"], lever: [], ashby: [] };
 
@@ -10,6 +10,12 @@ describe("preferencias de búsqueda", () => {
   it("las palabras salen del perfil sin niveles de seniority", () => {
     const { perfil } = leerPerfil("Ana Torres\nDesarrolladora Backend Senior\n\nExperiencia\nSr. Data Engineer — Acme\n2020 - 2023\n- ETL");
     expect(palabrasDelPerfil(perfil)).toEqual(["Desarrolladora Backend", "Data Engineer"]);
+  });
+
+  it("al activar otro CV también se busca su puesto, sin volver a escribirlo", () => {
+    const { perfil } = leerPerfil("ANA TORRES\n\nFull Stack & AI Engineer | LLM Apps, Local LLMs | Java/Spring Boot, React/TypeScript | English C2\n\nExperiencia\nSoftware Engineer — Acme\n2024 - Presente\n- APIs\n\nSales Lead — Otra\n2020 - 2023\n- Ventas");
+    expect(palabrasConElCv(["Java Developer"], perfil)).toEqual(["Java Developer", "Full Stack & AI Engineer", "Software Engineer"]);
+    expect(palabrasConElCv(["Java Developer"], undefined)).toEqual(["Java Developer"]);
   });
 
   it("valores iniciales: las plataformas gratuitas, solo remoto si solo acepta remoto", () => {

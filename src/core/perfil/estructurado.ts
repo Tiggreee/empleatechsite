@@ -260,12 +260,14 @@ function leerBasicos(cabecera: string[], textoCompleto: string): PerfilJson["bas
     basics.name = tituloPropio(lineas[iNombre]);
     const siguiente = lineas[iNombre + 1];
     const previa = lineas[iNombre - 1];
-    const esTitulo = (l: string | undefined): l is string => !!l && l.length <= 90 && !/@|https?:|www\.|\d{4}/.test(l) && !ubicacionDe(l);
-    if (esTitulo(siguiente) && siguiente.length <= 70) {
-      basics.label = limpiarBordes(siguiente.split(/\s*[|·]\s*/)[0]);
+    // Muchos títulos siguen con una lista de herramientas («Full Stack Engineer | React, Node.js | …»): cuenta lo primero.
+    const primera = (l: string) => l.split(/\s*[|·]\s*/)[0];
+    const esTitulo = (l: string | undefined): l is string => !!l && primera(l).length <= 70 && !/@|https?:|www\.|\d{4}/.test(l) && !ubicacionDe(l);
+    if (esTitulo(siguiente)) {
+      basics.label = limpiarBordes(primera(siguiente));
     } else if (esTitulo(previa) && RE_ROL.test(prep(previa).folded)) {
       // Muchos CV ponen el título profesional arriba del nombre.
-      basics.label = limpiarBordes(previa.split(/\s*[|·]\s*/)[0]);
+      basics.label = limpiarBordes(primera(previa));
     }
   }
   // La primera ubicación con país gana; si ninguna trae país, la primera que parezca ciudad.

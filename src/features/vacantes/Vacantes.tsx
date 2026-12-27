@@ -7,7 +7,7 @@ import { analizarOferta, crear } from "@/core/seguimiento/seguimiento";
 import type { ResultadoFuente } from "@/core/vacantes/busqueda";
 import { MAX_FUENTES_ACTIVAS, type FuenteDeEmpresas } from "@/core/vacantes/fuentes";
 import type { PreferenciasBusqueda } from "@/core/vacantes/preferencias";
-import type { FuenteId } from "@/core/vacantes/vacante";
+import { abreLaSolicitud, type FuenteId } from "@/core/vacantes/vacante";
 import { useDatosApp } from "@/storage/hooks";
 import { Aviso, Bloques, Boton, Encabezado, EnlaceBoton, Insignia, Puntaje, Tarjeta, Vacio, cx, type Tono } from "@/ui/ui";
 import { MODALIDAD, TONO_RECOMENDACION, hace, nombreFuente, pedir, salario, type DatosVacantes as Datos, type EstadoVacante as Estado, type FuenteDisponible as Fuente, type Guardada } from "./cliente";
@@ -115,6 +115,7 @@ function TarjetaVacante({ item, ahora, onGuardar, onDescartar }: { item: Guardad
     void fn().finally(() => setOcupado(false));
   };
   const fuente = nombreFuente(v.fuente);
+  const directa = abreLaSolicitud(v);
   return (
     <article className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-4 border-b border-texto py-6 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-6" aria-label={`${v.titulo} en ${v.empresa}`}>
       <div>
@@ -176,6 +177,11 @@ function TarjetaVacante({ item, ahora, onGuardar, onDescartar }: { item: Guardad
           Ver en {fuente} ↗
         </a>
       </div>
+      {!directa && (
+        <p className="mt-2 text-sm text-tenue">
+          Se postula pasando por {fuente}: puede pedirte una cuenta o mostrar anuncios que parecen botones. Por eso no entra a tu lista de hoy.
+        </p>
+      )}
       </div>
     </article>
   );

@@ -51,7 +51,7 @@ test.describe("Proyectos freelance", () => {
     await page.goto("/vacantes");
     await page.getByLabel("Puestos o palabras clave").fill("Backend Developer");
     // Las plataformas de empleo gratuitas ya están elegidas; las de freelance siguen disponibles.
-    await expect(page.getByText("(8 de 9)")).toBeVisible();
+    await expect(page.getByText("(7 de 9)")).toBeVisible();
     const freelance = page.getByRole("group", { name: /Proyectos freelance/ });
     await freelance.getByRole("checkbox", { name: /Freelancer\.com/ }).check();
     await freelance.getByRole("checkbox", { name: /Braintrust/ }).check();

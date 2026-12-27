@@ -177,45 +177,6 @@ export const jobicy: FuenteVacantes = {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Himalayas — https://himalayas.app/jobs/api/search
-
-const PERIODO_HIMALAYAS: Record<string, "hora" | "mes" | "año"> = { hourly: "hora", monthly: "mes", annual: "año", yearly: "año" };
-
-export function mapearHimalayas(json: unknown): Vacante[] {
-  return definidas(
-    arr(obj(json).jobs).map((x) => {
-      const j = obj(x);
-      const restricciones = strs(j.locationRestrictions);
-      const min = num(j.minSalary);
-      const max = num(j.maxSalary);
-      return crearVacante("himalayas", {
-        idExterno: str(j.guid) ?? "",
-        titulo: str(j.title) ?? "",
-        empresa: str(j.companyName) ?? "",
-        ubicacion: restricciones.join(", ") || "Cualquier país",
-        modalidad: "remoto",
-        paises: paisesDeTexto(restricciones.join(", ")).paises,
-        url: str(j.applicationLink) ?? str(j.guid) ?? "",
-        descripcion: htmlATexto(str(j.description) ?? ""),
-        publicadaEn: fechaIso(num(j.pubDate)),
-        salario: min || max ? { min, max, moneda: str(j.currency), periodo: PERIODO_HIMALAYAS[str(j.salaryPeriod) ?? ""] } : undefined,
-        etiquetas: [...strs(j.categories).map((c) => c.replace(/-/g, " ")), ...strs(j.seniority)],
-      });
-    }),
-  );
-}
-
-export const himalayas: FuenteVacantes = {
-  info: INFO_FUENTES.himalayas,
-  async buscar(c, ctx) {
-    // Entrega de 20 en 20 aunque se pidan más, y sin país devuelve sobre todo las que solo aceptan a otros.
-    const pais = c.paises[0] ? `&country=${encodeURIComponent(c.paises[0])}` : "";
-    const urls = primeras(c, 4).flatMap((q) => [1, 2, 3].map((n) => `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(q)}${pais}&page=${n}`));
-    return unicas(await alcanzadas(urls.map((u) => ctx.http.json(u))), mapearHimalayas);
-  },
-};
-
-// ---------------------------------------------------------------------------------------------------------------
 // Arbeitnow — https://www.arbeitnow.com/api/job-board-api
 
 export function mapearArbeitnow(json: unknown): Vacante[] {

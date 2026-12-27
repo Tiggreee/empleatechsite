@@ -63,7 +63,6 @@ const RESPUESTAS: [RegExp, () => unknown][] = [
   ],
   [/remoteok\.com/, () => [{ legal: "API Terms of Service" }]],
   [/jobicy\.com/, () => ({ jobs: [] })],
-  [/himalayas\.app/, () => ({ jobs: [] })],
   [/arbeitnow\.com/, () => ({ data: [] })],
   [
     /greenhouse\.io\/v1\/boards\/wizeline\//,

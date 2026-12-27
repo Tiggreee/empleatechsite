@@ -1,7 +1,7 @@
 import { urlDelFormulario } from "@/core/autollenado/envioAuto";
 import { describe, expect, it, vi } from "vitest";
 import type { Consulta, ContextoFuente } from "@/core/vacantes/fuentes";
-import { mapearArbeitnow, mapearGetOnBoard, mapearHimalayas, mapearJobicy, mapearRemoteOk, mapearRemotive } from "./agregadores";
+import { mapearArbeitnow, mapearGetOnBoard, mapearJobicy, mapearRemoteOk, mapearRemotive } from "./agregadores";
 import { mapearAdzuna, mapearJooble, mapearUsaJobs, paisAdzuna } from "./con-clave";
 import { greenhouse, mapearAshby, mapearGreenhouse, mapearLever, tokensValidos } from "./empresas";
 import { EMPRESAS_INICIALES } from "./index";
@@ -82,11 +82,9 @@ describe("agregadores", () => {
     expect(vs[0].salario).toBeUndefined();
   });
 
-  it("Jobicy y Himalayas: región LATAM y restricciones por país", () => {
+  it("Jobicy: región LATAM", () => {
     const [j] = mapearJobicy({ jobs: [{ id: 1, url: "https://jobicy.com/jobs/1", jobTitle: "Node Dev", companyName: "Airtm", jobGeo: "LATAM", jobIndustry: ["Software"], jobType: ["Full-Time"], jobDescription: "<p>x</p>", pubDate: "2026-09-20T11:23:33+00:00" }] });
     expect(j.paises).toContain("CO");
-    const [h] = mapearHimalayas({ jobs: [{ guid: "https://himalayas.app/companies/a/jobs/b", title: "Dev", companyName: "A", locationRestrictions: ["Mexico", "Brazil"], minSalary: 50000, maxSalary: 70000, currency: "USD", salaryPeriod: "annual", categories: ["Software-Engineering"], description: "<p>x</p>", pubDate: 1790610628, applicationLink: "https://himalayas.app/companies/a/jobs/b" }] });
-    expect(h).toMatchObject({ paises: ["BR", "MX"], salario: { min: 50000, max: 70000, moneda: "USD", periodo: "año" }, etiquetas: ["Software Engineering"] });
   });
 
   it("Arbeitnow: presencial en Alemania salvo que sea remota", () => {
@@ -192,6 +190,30 @@ describe("modalidad en tableros de empresas (datos reales)", () => {
     expect(g).toMatchObject({ modalidad: "presencial", paises: ["RS"] });
     const [a] = mapearAshby({ jobs: [{ id: "1", title: "Backend Engineer", location: "New York, NY (HQ)", isRemote: false, jobUrl: "https://jobs.ashbyhq.com/ramp/1", descriptionPlain: "" }] }, "ramp");
     expect(a).toMatchObject({ modalidad: "presencial", paises: ["US"] });
+  });
+});
+
+describe("servidor europeo de Greenhouse", () => {
+  it("el botón abre el formulario que la extensión sabe llenar", () => {
+    const [v] = mapearGreenhouse({ jobs: [{ id: 7, title: "Dev", absolute_url: "https://job-boards.eu.greenhouse.io/acme/jobs/7", location: { name: "Mexico" }, content: "" }] }, "acme");
+    expect(v.urlPostular).toBe("https://job-boards.greenhouse.io/embed/job_app?for=acme&token=7");
+  });
+});
+
+describe("modalidad que el tablero no da en un campo", () => {
+  const de = (lugar: string, content = "") => mapearGreenhouse({ jobs: [{ id: 1, title: "Software Engineer", absolute_url: "https://job-boards.greenhouse.io/d/jobs/1", location: { name: lugar }, content }] }, "d")[0].modalidad;
+
+  it("«Worldwide» o un país a secas no se castigan como presenciales", () => {
+    expect(de("Worldwide")).toBeUndefined();
+    expect(de("Mexico")).toBeUndefined();
+    expect(de("North America; Brazil")).toBeUndefined();
+    expect(de("Mexico City, Mexico")).toBe("presencial");
+    expect(de("CDMX")).toBe("presencial");
+  });
+
+  it("la descripción puede decir que es híbrida, pero «hybrid cloud» no cuenta", () => {
+    expect(de("MX - Mexico City, Mexico", "Join our team in Mexico City on a hybrid basis, 3 days a week.")).toBe("hibrido");
+    expect(de("Mexico City, Mexico", "You will run our hybrid cloud.")).toBe("presencial");
   });
 });
 

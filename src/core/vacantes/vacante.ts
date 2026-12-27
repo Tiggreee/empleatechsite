@@ -7,7 +7,6 @@ export const FUENTES = [
   "remotive",
   "remoteok",
   "jobicy",
-  "himalayas",
   "arbeitnow",
   "greenhouse",
   "lever",
@@ -27,6 +26,13 @@ export const FUENTES_DE_EMPRESAS = ["greenhouse", "lever", "ashby"] as const sat
 export function tableroDe(v: Pick<Vacante, "fuente" | "idExterno">): string | undefined {
   return (FUENTES_DE_EMPRESAS as readonly string[]).includes(v.fuente) ? v.idExterno.split("/")[0].toLowerCase() : undefined;
 }
+
+/**
+ * El enlace abre la solicitud de la propia empresa. Las bolsas de trabajo mandan primero a su página, que puede traer
+ * anuncios con forma de botón o pedir que crees una cuenta: esas no entran a la lista del día. Los proyectos freelance
+ * se proponen dentro de su plataforma, que es donde está el cliente.
+ */
+export const abreLaSolicitud = (v: Pick<Vacante, "ats" | "tipo">): boolean => v.tipo === "proyecto" || !!v.ats;
 
 /** Sistemas de reclutamiento (ATS) que reconocemos por la URL para llenar su formulario más adelante. */
 export type Ats = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "icims" | "workable" | "bamboohr" | "recruitee" | "teamtailor";
@@ -203,7 +209,7 @@ export function urlHttp(url: unknown): string | undefined {
 
 export function fechaIso(x: unknown): string | undefined {
   if (x === null || x === undefined || x === "") return undefined;
-  // Epoch en segundos (RemoteOK, Arbeitnow, Get on Board, Himalayas) o milisegundos (Lever).
+  // Epoch en segundos (RemoteOK, Arbeitnow, Get on Board) o milisegundos (Lever).
   const d = typeof x === "number" ? new Date(x < 1e12 ? x * 1000 : x) : new Date(String(x));
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
