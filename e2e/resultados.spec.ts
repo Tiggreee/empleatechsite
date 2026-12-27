@@ -15,7 +15,7 @@ test.describe("Qué te funciona", () => {
     await expect(page.getByText("Aún no has enviado postulaciones")).toBeVisible();
   });
 
-  test("cuenta lo enviado, lo desglosa por plataforma y no concluye con pocos datos", async ({ page, isMobile }) => {
+  test("antes de 100 cuenta lo enviado y solo enseña lo logrado, sin porcentajes", async ({ page, isMobile }) => {
     await page.goto("/cv");
     await page.getByRole("button", { name: /Subir mi CV|Agregar CV/ }).first().click();
     await page.getByLabel(/Texto del CV/).fill(CV);
@@ -45,14 +45,9 @@ test.describe("Qué te funciona", () => {
     await expect(page.getByRole("region", { name: "Entrevista" }).getByText("Senior Backend Developer (Node.js)", { exact: true })).toBeVisible();
 
     await page.goto("/resultados");
-    await expect(page.getByText("Enviadas", { exact: true })).toBeVisible();
-    await expect(page.getByText("100%", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("1/20")).toBeVisible();
-    await expect(page.getByText(/Llevas 1 postulación enviada\. Con 20 empezamos/)).toBeVisible();
-    const plataforma = page.getByRole("heading", { name: "Plataforma", exact: true }).locator("..").locator("..");
-    const fila = plataforma.getByRole("listitem").filter({ hasText: "Greenhouse" });
-    await expect(fila).toHaveCount(1);
-    await expect(fila).toContainText("100% · 1 de 1");
-    await expect(fila).toContainText("(pocos datos)");
+    await expect(page.getByText(/^1 de 100 postulaciones enviadas$/)).toBeVisible();
+    await expect(page.getByText("Ya lograste 1 entrevista.")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Plataforma: Greenhouse" })).toContainText("1");
+    await expect(page.getByText(/%/)).toHaveCount(0);
   });
 });

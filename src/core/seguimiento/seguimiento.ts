@@ -215,6 +215,9 @@ export function siguienteAccion(p: Postulacion, ahora: Date): Accion {
   }
 }
 
+/** Muestra mínima para enseñar porcentajes y rechazos; antes solo se muestra el avance y lo que ya se logró. */
+export const META_POSTULACIONES = 100;
+
 export interface Estadisticas {
   total: number;
   porEstado: Record<EstadoPostulacion, number>;

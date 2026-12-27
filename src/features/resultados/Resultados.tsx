@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Avance from "@/components/Avance";
 import { DIMENSIONES, MIN_GRUPO, MIN_TOTAL, NOMBRE_DIMENSION, type Grupo } from "@/core/aprendizaje/aprendizaje";
+import { META_POSTULACIONES } from "@/core/seguimiento/seguimiento";
 import type { Resultados as DatosResultados } from "@/server/aprendizaje";
 import { pedir } from "@/features/vacantes/cliente";
 import { Aviso, Encabezado, EnlaceBoton, Estadistica, Tarjeta, Vacio } from "@/ui/ui";
@@ -73,7 +75,31 @@ export default function Resultados() {
         </Vacio>
       )}
 
-      {d && d.total > 0 && (
+      {d && d.total > 0 && d.total < META_POSTULACIONES && (
+        <div className="space-y-6">
+          <Avance enviadas={d.total} entrevistas={d.entrevistas} ofertas={d.ofertas} />
+          {d.entrevistas > 0 && (
+            <Tarjeta titulo="De dónde salieron tus entrevistas">
+              <ul className="space-y-1.5 text-sm">
+                {DIMENSIONES.flatMap((dim) =>
+                  d.porDimension[dim]
+                    .filter((g) => g.entrevistas > 0)
+                    .map((g) => (
+                      <li key={`${dim}-${g.valor}`} className="flex justify-between gap-3">
+                        <span>
+                          <span className="text-tenue">{NOMBRE_DIMENSION[dim]}:</span> {g.valor}
+                        </span>
+                        <span className="tabular-nums">{g.entrevistas}</span>
+                      </li>
+                    )),
+                )}
+              </ul>
+            </Tarjeta>
+          )}
+        </div>
+      )}
+
+      {d && d.total >= META_POSTULACIONES && (
         <div className="space-y-6">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Estadistica etiqueta="Enviadas" valor={d.total} pista={`${d.ultimos7} en los últimos 7 días`} />
