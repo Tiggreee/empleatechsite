@@ -47,6 +47,9 @@ describe("cola diaria", () => {
     const de = (id: string, empresa: string) => ({ ...vp(id, "greenhouse"), vacante: { ...vp(id, "greenhouse").vacante, empresa } });
     const cola = armarCola([de("1", "Spin - Job Board"), de("2", "Job Board Spin"), de("3", "Spin Careers"), de("4", "Clara")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
     expect(cola.items).toHaveLength(2);
+    const enTablero = (id: string, empresa: string) => ({ ...vp(id, "greenhouse"), vacante: { ...vp(id, "greenhouse").vacante, idExterno: `spin/${id}`, empresa } });
+    const otra = armarCola([enTablero("5", "Spin - Job Board External"), enTablero("6", "Candidatos Externos")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(otra.items).toHaveLength(1);
   });
 
   it("no pasa del tope por plataforma y reparte entre fuentes", () => {

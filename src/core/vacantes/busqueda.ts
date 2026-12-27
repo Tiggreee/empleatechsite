@@ -466,18 +466,21 @@ export function conTiempoLimite<T>(p: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-/** Consulta las fuentes en paralelo; una que falle no tumba a las demás. */
+/**
+ * Consulta las fuentes en paralelo; una que falle no tumba a las demás. `enTableros` es todo lo que hoy publican las
+ * empresas que respondieron, encaje o no: sirve para saber qué vacantes guardadas ya cerraron.
+ */
 export async function buscarVacantes(
   fuentes: FuenteVacantes[],
   consulta: Consulta,
   ctx: ContextoFuente,
   opciones: OpcionesBusqueda = {},
-): Promise<{ vacantes: Vacante[]; reporte: ResultadoFuente[] }> {
+): Promise<{ vacantes: Vacante[]; reporte: ResultadoFuente[]; enTableros: Vacante[] }> {
   const palabras = normalizarPalabras(consulta.palabras);
   const c: Consulta = { ...consulta, palabras };
 
   const resultados = await Promise.all(
-    fuentes.map(async (f): Promise<{ reporte: ResultadoFuente; vacantes: Vacante[] }> => {
+    fuentes.map(async (f): Promise<{ reporte: ResultadoFuente; vacantes: Vacante[]; enTablero?: Vacante[] }> => {
       const base = { fuente: f.info.id, encontradas: 0, aceptadas: 0 };
       const faltan = f.info.claves.filter((k) => !ctx.claves[k]);
       if (faltan.length) return { reporte: { ...base, estado: "omitida", detalle: `requiere clave (${faltan.join(", ")})` }, vacantes: [] };
@@ -494,12 +497,12 @@ export async function buscarVacantes(
         const crudas = await conTiempoLimite(f.buscar(c, ctx), opciones.timeoutMs ?? 20_000);
         const utiles = crudas.filter((v) => coincidePalabras(v, palabras) && pasaFiltros(v, c).ok);
         const aceptadas = (f.info.necesitaEmpresas ? repartirPorEmpresa(utiles, c.paises) : utiles).slice(0, c.maxPorFuente);
-        return { reporte: { ...base, estado: "ok", encontradas: crudas.length, aceptadas: aceptadas.length }, vacantes: aceptadas };
+        return { reporte: { ...base, estado: "ok", encontradas: crudas.length, aceptadas: aceptadas.length }, vacantes: aceptadas, ...(f.info.necesitaEmpresas ? { enTablero: crudas } : {}) };
       } catch (e) {
         return { reporte: { ...base, estado: "error", detalle: e instanceof Error ? e.message.slice(0, 200) : "error desconocido" }, vacantes: [] };
       }
     }),
   );
 
-  return { vacantes: deduplicar(resultados.flatMap((r) => r.vacantes)), reporte: resultados.map((r) => r.reporte) };
+  return { vacantes: deduplicar(resultados.flatMap((r) => r.vacantes)), reporte: resultados.map((r) => r.reporte), enTableros: resultados.flatMap((r) => r.enTablero ?? []) };
 }

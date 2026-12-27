@@ -23,6 +23,11 @@ export type FuenteId = (typeof FUENTES)[number];
 /** Tableros propios de cada empresa: solo publican lo que sigue abierto y su formulario lo llena la extensión. */
 export const FUENTES_DE_EMPRESAS = ["greenhouse", "lever", "ashby"] as const satisfies readonly FuenteId[];
 
+/** El tablero de la empresa («spin» en «spin/4742»), o undefined si no viene de uno. */
+export function tableroDe(v: Pick<Vacante, "fuente" | "idExterno">): string | undefined {
+  return (FUENTES_DE_EMPRESAS as readonly string[]).includes(v.fuente) ? v.idExterno.split("/")[0].toLowerCase() : undefined;
+}
+
 /** Sistemas de reclutamiento (ATS) que reconocemos por la URL para llenar su formulario más adelante. */
 export type Ats = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "icims" | "workable" | "bamboohr" | "recruitee" | "teamtailor";
 
