@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { analizarOferta, crear } from "@/core/seguimiento/seguimiento";
 import { aplicarCambios, clearState, loadState } from "./app-state";
-import { entrarConGoogle, invitadosConCuenta, renovarSelloInvitado, usuarioDeSello } from "./cuenta";
+import { APP_PROFILE_ID, VERSION_LEGAL } from "@/config/app";
+import { aceptarYEntrar, borrarCuenta, entrarConGoogle, invitadosConCuenta, renovarSelloInvitado, usuarioDeSello } from "./cuenta";
+import { guardarAprendidas } from "./autollenado";
 import { comoUsuario, consulta, getPool } from "./db";
 import { guardarSeguimiento, leerSeguimiento } from "./freelance";
 
@@ -45,7 +47,7 @@ describe.skipIf(!url)("un usuario no puede ver ni tocar lo de otro", () => {
 
   it("cada cuenta de Google es un usuario distinto y el cupo no se rebasa", async () => {
     await getPool().query("delete from usuarios");
-    const altas = await Promise.all(["1", "2", "3"].map((n) => entrarConGoogle(`sub-${n}`, `${n}@example.com`, 2)));
+    const altas = await Promise.all(["1", "2", "3"].map((n) => aceptarYEntrar(`sub-${n}`, `${n}@example.com`, 2)));
     const sellos = altas.filter((s): s is string => !!s);
     expect(sellos).toHaveLength(2);
     expect(await invitadosConCuenta()).toHaveLength(2);
@@ -54,10 +56,62 @@ describe.skipIf(!url)("un usuario no puede ver ni tocar lo de otro", () => {
     expect(id).toMatch(/^g-/);
     expect(await usuarioDeSello(sellos[1])).not.toBe(id);
     // Quien ya tiene cuenta entra aunque no quede lugar.
-    expect(await entrarConGoogle(`sub-${n}`, `${n}@example.com`, 0)).toBe(sellos[0]);
+    expect(await entrarConGoogle(`sub-${n}`, `${n}@example.com`, 0)).toEqual({ tipo: "dentro", sello: sellos[0] });
     await renovarSelloInvitado(id);
     expect(await usuarioDeSello(sellos[0])).toBeNull();
     await expect(comoUsuario("a", (c) => c.query("select * from usuarios"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("nadie nuevo queda guardado sin aceptar; quien aceptó otra versión vuelve a aceptar", async () => {
+    await getPool().query("delete from usuarios");
+    expect(await entrarConGoogle("nueva", "nueva@example.com", 1)).toEqual({ tipo: "aceptar", nueva: true });
+    expect(await entrarConGoogle("nueva", "nueva@example.com", 0)).toEqual({ tipo: "cupo" });
+    expect((await getPool().query("select 1 from usuarios")).rowCount).toBe(0);
+
+    const sello = await aceptarYEntrar("nueva", "nueva@example.com", 1);
+    const { rows } = await getPool().query("select acepto_version, acepto_en from usuarios");
+    expect(rows[0].acepto_version).toBe(VERSION_LEGAL);
+    expect(rows[0].acepto_en).toBeInstanceOf(Date);
+
+    await getPool().query("update usuarios set acepto_version = 'vieja'");
+    expect(await entrarConGoogle("nueva", "nueva@example.com", 0)).toEqual({ tipo: "aceptar", nueva: false });
+    expect(await aceptarYEntrar("nueva", "nueva@example.com", 0)).toBe(sello);
+  });
+
+  it("borrar la cuenta no deja rastro en ninguna tabla, la sesión deja de servir y A sigue intacta", async () => {
+    await getPool().query("delete from usuarios");
+    const sello = (await aceptarYEntrar("sub-x", "x@example.com", 1)) as string;
+    const id = (await usuarioDeSello(sello)) as string;
+    await aplicarCambios(id, { cvs: { guardar: [cv(textoB)], borrar: [] }, postulaciones: { guardar: [postulacion("De X", textoB)], borrar: [] } });
+    await borrarCuenta(id);
+    expect(await usuarioDeSello(sello)).toBeNull();
+    // Todas las columnas de texto de todas las tablas: ni su id, ni su correo, ni su identificador de Google.
+    const { rows: tablas } = await getPool().query("select table_name as t from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'");
+    expect(tablas.length).toBeGreaterThan(8);
+    for (const { t } of tablas) {
+      const r = await getPool().query(`select 1 from "${t}" x where x::text like any($1)`, [[`%${id}%`, "%x@example.com%", "%sub-x%"]]);
+      expect(r.rowCount, t).toBe(0);
+    }
+    await deA();
+    await expect(borrarCuenta(APP_PROFILE_ID)).rejects.toThrow(/dueño/);
+  });
+
+  it("lo sensible no se guarda aunque una extensión vieja lo mande, y la migración borra lo que ya estaba", async () => {
+    const guardadas = await guardarAprendidas("a", [
+      { clave: "gender", valor: "Female" },
+      { clave: "please select one", valor: "I am not a protected veteran" },
+      { clave: "have you been referred", valor: "No" },
+    ]);
+    expect(guardadas).toBe(1);
+    const leer = async () => (await getPool().query("select aprendidas_json a, respuestas_json r from profiles where id = 'a'")).rows[0];
+    expect((await leer()).a).toEqual({ "have you been referred": "No" });
+
+    await getPool().query("update profiles set aprendidas_json = $1, respuestas_json = $2 where id = 'a'", [
+      { gender: "Female", "race ethnicity": "White", "please select one": "Yes, I have a disability", location: "Morelia", "have you been referred": "No" },
+      { nivelIngles: "avanzado", diversidad: { genero: "Mujer" } },
+    ]);
+    await getPool().query(readFileSync("migrations/013_datos_sensibles_y_consentimiento.sql", "utf8"));
+    expect(await leer()).toEqual({ a: { location: "Morelia", "have you been referred": "No" }, r: { nivelIngles: "avanzado" } });
   });
 
   it("B no ve nada de A", async () => {

@@ -66,13 +66,8 @@ const HTML_FORMULARIO = `<!doctype html><html lang="en"><head><meta charset="utf
 const HTML_GRACIAS = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Thank you</title>${ESTILO}</head><body>
 <header>Acme Pagos · Careers</header><main><h1>Thank you for applying to Acme Pagos!</h1><p class="sub">We will review your application and get back to you soon.</p></main></body></html>`;
 
-const PROYECTO = "https://www.freelancer.com/projects/nodejs/payments-api-online-store";
-const HTML_PROYECTO = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Payments API for an online store</title>${ESTILO}</head><body>
-<header>Projects</header>
-<main><h1>Payments API for an online store</h1><p class="sub">Budget $750 – $1,500 USD · Node.js · PostgreSQL · Docker</p>
-<p>We are looking for a developer to build a Node.js REST API with PostgreSQL and Docker that charges cards for our online store. You will work with our team.</p>
-<form><label for="bid">Describe your proposal</label><textarea id="bid" rows="10" maxlength="1500"></textarea><button type="button" class="enviar">Place Bid</button></form>
-</main></body></html>`;
+const PROYECTO = `Payments API for an online store
+We are looking for a developer to build a Node.js REST API with PostgreSQL and Docker that charges cards for our online store. You will work with our team.`;
 
 const logo = (lado: number) => `<svg width="${lado}" height="${lado}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
   <rect width="32" height="32" fill="${NEGRO}"/><path d="M16 7 L26 25.5 H6 Z" fill="none" stroke="${NARANJA}" stroke-width="3" stroke-linejoin="miter"/>
@@ -174,7 +169,6 @@ test("video promocional de la ficha", async ({ page, baseURL }) => {
   await contexto.addInitScript(cursorVisible);
   await contexto.route(`${FORMULARIO}/thanks**`, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML_GRACIAS }));
   await contexto.route(FORMULARIO, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML_FORMULARIO }));
-  await contexto.route(PROYECTO, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML_PROYECTO }));
 
   // Una sola pestaña de principio a fin: un solo video.
   const v = contexto.pages()[0] ?? (await contexto.newPage());
@@ -224,11 +218,11 @@ test("video promocional de la ficha", async ({ page, baseURL }) => {
     await v.waitForTimeout(3000);
 
     // 4) Propuesta freelance.
-    await v.goto(PROYECTO);
-    await rotulo(v, "6", "En proyectos freelance, arma tu propuesta");
+    await v.goto(`${baseURL}/freelance`);
+    await rotulo(v, "6", "Para proyectos freelance, arma tu propuesta y cópiala");
     await v.waitForTimeout(1500);
-    await clic(v, v.getByRole("button", { name: "Armar propuesta con EmpleaTech" }));
-    await expect(v.locator("#bid")).toHaveValue(/Node\.js/);
+    await v.getByLabel("Descripción del proyecto").fill(PROYECTO);
+    await expect(v.getByRole("textbox", { name: "Propuesta" })).toHaveValue(/Node\.js/);
     await v.waitForTimeout(4000);
 
     // Cierre (en una página en blanco: ahí no corre ningún script de la extensión).

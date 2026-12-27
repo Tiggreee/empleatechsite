@@ -26,7 +26,7 @@ export default function AutollenadoPage() {
     <main className="mx-auto max-w-3xl px-5 py-10">
       <Encabezado
         titulo="Autollenado de formularios"
-        descripcion="Una extensión de Chrome llena los formularios de Greenhouse, Lever y Ashby con tu perfil, adjunta tu CV y tu carta para esa vacante, y marca en rojo lo que falta. En Workana, Upwork y Freelancer.com arma la propuesta del proyecto que tienes abierto y la pone en su cuadro. Si el formulario está completo, lo envía: primero con tu aprobación y después sola si lo activas, hasta 10 al día. Las propuestas las envías tú."
+        descripcion="Una extensión de Chrome llena los formularios de Greenhouse, Lever y Ashby con tu perfil, adjunta tu CV y tu carta para esa vacante, y marca en rojo lo que falta. Si el formulario está completo, lo envía: primero con tu aprobación y después sola si lo activas, hasta 10 al día. Para Workana, Upwork y Freelancer.com, arma tu propuesta en Freelance y cópiala."
         acciones={
           URL_EXTENSION_TIENDA ? (
             <EnlaceBoton href={URL_EXTENSION_TIENDA} target="_blank" rel="noopener noreferrer">

@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { APP_NAME, RESPONSABLE } from "@/config/app";
+import { APP_NAME, FECHA_LEGAL, RESPONSABLE } from "@/config/app";
 
 export const metadata: Metadata = {
   title: "Privacidad",
   description: `Qué datos usa ${APP_NAME} y su extensión de Chrome, dónde se guardan y con quién se comparten (con nadie).`,
 };
-
-const ACTUALIZADA = "22 de diciembre de 2026";
 
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -21,7 +19,7 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 export default function PrivacidadPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
-      <p className="font-mono text-xs uppercase tracking-widest text-tenue">Actualizada el {ACTUALIZADA}</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-tenue">Actualizada el {FECHA_LEGAL}</p>
       <h1 className="mt-3 text-5xl font-black leading-[0.9] tracking-[-0.04em]">Privacidad</h1>
       <p className="mt-4 text-lg text-tenue">
         {APP_NAME} es un asistente personal de búsqueda de empleo. Tus datos son tuyos: se usan solo para buscarte vacantes, prepararte cada postulación y llenar
@@ -32,11 +30,16 @@ export default function PrivacidadPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Tu CV y lo que la app entiende de él (experiencia, habilidades, estudios, datos de contacto).</li>
           <li>Tus respuestas para formularios (país, modalidad, salario esperado, idiomas, permiso de trabajo) y las que aprende cuando contestas preguntas nuevas.</li>
+          <li>
+            No te pide género, origen étnico, discapacidad, condición de veterano, religión ni salud. Si un formulario pregunta por tu género, origen étnico,
+            discapacidad o condición de veterano, la extensión elige «Prefiero no decir» cuando existe esa opción; lo demás lo contestas tú. Las respuestas a esas
+            preguntas se descartan y no se guardan. Te recomendamos no poner esos datos en tu CV.
+          </li>
           <li>Las vacantes encontradas, tus postulaciones y su seguimiento.</li>
           <li>Tu acceso: la contraseña se guarda solo como huella (hash); el secreto de la verificación en dos pasos, cifrado.</li>
           <li>
             Si el acceso es con Google: el correo de la cuenta y el identificador que Google le asigna. No se reciben la contraseña ni se accede al correo, los
-            contactos o los archivos de esa cuenta.
+            contactos o los archivos de esa cuenta. También se guarda qué versión de este aviso y de los términos aceptaste, y cuándo.
           </li>
         </ul>
         <p>
@@ -49,7 +52,7 @@ export default function PrivacidadPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>
             En formularios de postulación de Greenhouse, Lever y Ashby lee las preguntas del formulario y las llena con tu perfil; adjunta tu CV y tu carta para esa
-            vacante. En Workana, Upwork y Freelancer.com lee el texto del proyecto abierto y pone tu propuesta en su cuadro.
+            vacante. En Workana, Upwork y Freelancer.com no funciona: la propuesta se arma en {APP_NAME} con la descripción que tú pegas, y tú la copias.
           </li>
           <li>Solo envía formularios completos de Greenhouse, Lever y Ashby: las primeras 5 veces con tu aprobación y después sola únicamente si lo activas, con un máximo de 10 al día. No marca casillas de términos ni resuelve captchas. Guarda en tu navegador qué respondió en cada envío.</li>
           <li>
@@ -104,8 +107,8 @@ export default function PrivacidadPage() {
             <strong className="text-texto">Actividad del usuario:</strong> solo el clic en el botón de envío de esos formularios.
           </li>
           <li>
-            <strong className="text-texto">Contenido de sitios web:</strong> las preguntas del formulario, tus respuestas a preguntas nuevas y el texto del proyecto
-            freelance abierto.
+            <strong className="text-texto">Contenido de sitios web:</strong> las preguntas del formulario y tus respuestas a preguntas nuevas, salvo las
+            sensibles.
           </li>
         </ul>
         <p>
@@ -125,6 +128,10 @@ export default function PrivacidadPage() {
       <Seccion titulo="Tu control">
         <ul className="list-disc space-y-1 pl-5">
           <li>Puedes ver, corregir y borrar tu CV, tus respuestas y tus postulaciones desde la app.</li>
+          <li>
+            Si entras con Google, en Mi CV → Seguridad puedes borrar tu cuenta: se elimina todo, también tu correo y tu identificador de Google, y tu sesión y tu extensión dejan
+            de servir. El proveedor de la base de datos puede conservar copias de recuperación por un plazo corto antes de eliminarlas.
+          </li>
           <li>Cerrar sesión en todos lados o cambiar tu contraseña desconecta también la extensión.</li>
           <li>Desinstalar la extensión borra lo que guardaba en tu navegador.</li>
         </ul>
@@ -132,8 +139,8 @@ export default function PrivacidadPage() {
 
       <Seccion titulo="In English">
         <p>
-          {APP_NAME} is a personal job-search assistant. Its Chrome extension fills job application forms (Greenhouse, Lever, Ashby) and freelance proposals
-          (Workana, Upwork, Freelancer.com) with your own {APP_NAME} profile, and only when you ask. On any other site it runs only on the tab where you click its
+          {APP_NAME} is a personal job-search assistant. Its Chrome extension fills job application forms (Greenhouse, Lever, Ashby)
+          with your own {APP_NAME} profile, and only when you ask. It does not run on Workana, Upwork or Freelancer.com. Answers to sensitive questions (gender, ethnicity, disability, veteran status, religion, health) are discarded, not stored. On any other site it runs only on the tab where you click its
           icon (the &quot;activeTab&quot; and &quot;scripting&quot; permissions). It submits only complete Greenhouse, Lever and Ashby forms: the first 5 with your approval, then on its own only if you turn that on, at most 10 a day. It talks only to your{" "}
           {APP_NAME} server, keeps in the extension&apos;s local storage that server address, a connection token, the auto-send setting, the daily count and a log of the last 100 forms it sent (address, date and answers), and sends your data to no third party.
           When you click «Guardar CV en Word», it saves that CV to a dated folder inside your Downloads folder and deletes only CVs it saved there more than a
@@ -144,7 +151,7 @@ export default function PrivacidadPage() {
           No data is sold, shared, or used for advertising; there are no analytics or third-party cookies. Data categories handled: personally identifiable
           information (profile used to fill forms), authentication information (connection token), web history (only the URL and title of the application
           page you submit), user activity (only the click on that form&apos;s submit button) and website content (form questions, your answers to new
-          questions, the open freelance project text). The use of information received from the extension adheres to the Chrome Web Store User Data Policy,
+          questions, except sensitive ones). The use of information received from the extension adheres to the Chrome Web Store User Data Policy,
           including the Limited Use requirements.
         </p>
       </Seccion>
@@ -169,7 +176,7 @@ export default function PrivacidadPage() {
         </p>
         <p>Si este aviso cambia, la nueva versión se publica en esta misma página con su fecha arriba.</p>
         <p>
-          Al usar {APP_NAME} aceptas este aviso y los{" "}
+          Al crear tu cuenta aceptas este aviso y los{" "}
           <a href="/terminos" className="font-semibold text-texto underline underline-offset-4">
             términos de uso
           </a>

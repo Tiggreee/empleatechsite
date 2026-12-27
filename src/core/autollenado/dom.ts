@@ -1,3 +1,4 @@
+import { esSensible } from "../perfil/sensibles";
 import { clasificar, elegirOpcion, idiomaDelFormulario, montoSalario, normalizarEtiqueta, valorTexto, type Campo, type DatosAutollenado, type IdiomaForm } from "./campos";
 import { MARCA_IA } from "./respuestaIa";
 
@@ -454,7 +455,7 @@ const DATOS_PERSONALES = new Set<Campo>(["nombreCompleto", "nombre", "apellido",
 
 /**
  * Lo que respondiste a mano en preguntas que no reconocimos (o corregiste), para usarlo la próxima vez.
- * No guarda datos personales ni archivos: esos ya viven en tu perfil.
+ * No guarda datos personales ni archivos (ya viven en tu perfil), ni datos sensibles (género, etnia, discapacidad…).
  */
 export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta: string; valor: string }[] {
   const out: { clave: string; etiqueta: string; valor: string }[] = [];
@@ -470,6 +471,8 @@ export function capturarRespuestas(raiz: ParentNode): { clave: string; etiqueta:
     const clave = normalizarEtiqueta(c.etiqueta);
     // Lo que escribió la IA y no corregiste habla de esta vacante: no se repite tal cual en la siguiente.
     if (c.el.getAttribute(MARCA_IA) === valor) continue;
+    const opcion = c.tipo === "radio" || c.tipo === "select" || c.tipo === "combobox";
+    if (esSensible(c.etiqueta, opcion ? valor : "")) continue;
     if (valor && clave.length >= 4) out.push({ clave, etiqueta: c.etiqueta, valor: valor.slice(0, 2000) });
   }
   return out;

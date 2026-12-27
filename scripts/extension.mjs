@@ -14,7 +14,6 @@ await fs.rm(salida, { recursive: true, force: true });
 await build({
   entryPoints: {
     contenido: path.join(origen, "src", "contenido.ts"),
-    propuesta: path.join(origen, "src", "propuesta.ts"),
     conectar: path.join(origen, "src", "conectar.ts"),
     fondo: path.join(origen, "src", "fondo.ts"),
     opciones: path.join(origen, "src", "opciones.ts"),

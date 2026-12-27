@@ -58,13 +58,8 @@ const HTML_FORMULARIO = `<!doctype html><html lang="en"><head><title>Senior Back
   <button type="submit">Submit application</button>
 </form></main></body></html>`;
 
-const PROYECTO = "https://www.freelancer.com/projects/nodejs/payments-api-online-store";
-const HTML_PROYECTO = `<!doctype html><html lang="en"><head><title>Payments API for an online store</title>${ESTILO}</head><body>
-<header>Projects</header>
-<main><h1>Payments API for an online store</h1><p class="sub">Budget $750 – $1,500 USD · Node.js · PostgreSQL · Docker</p>
-<p>We are looking for a developer to build a Node.js REST API with PostgreSQL and Docker that charges cards for our online store. You will work with our team.</p>
-<form><label for="bid">Describe your proposal</label><textarea id="bid" rows="11" maxlength="1500"></textarea><button type="button" class="enviar">Place Bid</button></form>
-</main></body></html>`;
+const PROYECTO = `Payments API for an online store
+We are looking for a developer to build a Node.js REST API with PostgreSQL and Docker that charges cards for our online store. You will work with our team.`;
 
 let contexto: BrowserContext | undefined;
 
@@ -92,7 +87,6 @@ test("capturas de la ficha", async ({ page, baseURL }) => {
     args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
   });
   await contexto.route(FORMULARIO, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML_FORMULARIO }));
-  await contexto.route(PROYECTO, (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: HTML_PROYECTO }));
 
   // 1) Conectar desde la app (la captura antes del clic: el botón, sin la dirección de pruebas).
   const app = await contexto.newPage();
@@ -111,10 +105,10 @@ test("capturas de la ficha", async ({ page, baseURL }) => {
   await expect(ats.getByText(/Te falta 1 obligatorio/)).toBeVisible();
   await ats.screenshot({ path: path.join(SALIDA, "captura-1-formulario.png") });
 
-  // 3) Propuesta freelance armada en su cuadro.
+  // 3) Propuesta freelance armada en la app, lista para copiar.
   const freelance = await contexto.newPage();
-  await freelance.goto(PROYECTO);
-  await freelance.getByRole("button", { name: "Armar propuesta con EmpleaTech" }).click();
-  await expect(freelance.locator("#bid")).toHaveValue(/Node\.js/);
+  await freelance.goto(`${baseURL}/freelance`);
+  await freelance.getByLabel("Descripción del proyecto").fill(PROYECTO);
+  await expect(freelance.getByRole("textbox", { name: "Propuesta" })).toHaveValue(/Node\.js/);
   await freelance.screenshot({ path: path.join(SALIDA, "captura-2-propuesta.png") });
 });

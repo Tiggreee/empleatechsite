@@ -7,8 +7,8 @@ EmpleaTech corre en internet (https://empleatech.site) y también completa en un
 - **Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4** para las pantallas y los Route Handlers (`/api/*`).
 - **Postgres con `pg` y SQL plano**: Neon en producción, Docker en local. Es la única fuente de verdad.
 - **Vercel** sirve la app, corre las migraciones al construir y lanza la búsqueda diaria (`vercel.json`, 13:00 UTC).
-- **Extensión de Chrome (MV3)** en `extension/`: llena formularios de Greenhouse, Lever, Ashby y Braintrust, y arma
-  propuestas en Workana, Upwork y Freelancer. Tú siempre presionas «Enviar».
+- **Extensión de Chrome (MV3)** en `extension/`: llena formularios de Greenhouse, Lever, Ashby y Braintrust. En
+  Workana, Upwork y Freelancer.com no entra: la propuesta se arma en `/freelance` y la persona la copia y pega.
 
 ## Capas
 

@@ -92,6 +92,13 @@ describe("Greenhouse", () => {
     expect(document.querySelector("#q3")?.getAttribute("data-empleatech-falta")).toBe("1");
   });
 
+  it("lo sensible ni se aprende ni se repite: siempre se declina", () => {
+    const etiqueta = "gender";
+    llenarFormulario(document, datos({ aprendidas: { [etiqueta]: "Female" } }), {}, HOY);
+    expect(opcion("#g")).toBe("Decline To Self Identify");
+    expect(capturarRespuestas(document).some((r) => /gender/i.test(r.etiqueta))).toBe(false);
+  });
+
   it("lo que respondiste a mano la vez pasada se usa en la siguiente", () => {
     llenarFormulario(document, datos({ aprendidas: { "have you been referred by any staff member": "No" } }), {}, HOY);
     expect(opcion("#q3")).toBe("No");

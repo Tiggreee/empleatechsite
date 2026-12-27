@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
-import { APP_NAME, RESPONSABLE } from "@/config/app";
+import { APP_NAME, FECHA_LEGAL, RESPONSABLE } from "@/config/app";
 
 export const metadata: Metadata = {
   title: "Términos de uso",
   description: `Condiciones para usar ${APP_NAME} y su extensión de Chrome: qué hace, qué no garantiza y quién responde por cada postulación.`,
 };
-
-const ACTUALIZADOS = "22 de diciembre de 2026";
 
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -21,7 +19,7 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
 export default function TerminosPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
-      <p className="font-mono text-xs uppercase tracking-widest text-tenue">Actualizados el {ACTUALIZADOS}</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-tenue">Actualizados el {FECHA_LEGAL}</p>
       <h1 className="mt-3 text-5xl font-black leading-[0.9] tracking-[-0.04em]">Términos de uso</h1>
       <p className="mt-4 text-lg text-tenue">
         {APP_NAME} es un asistente personal de búsqueda de empleo que ofrece {RESPONSABLE.nombre} ({RESPONSABLE.lugar}). Al usar la app o su extensión aceptas
@@ -35,9 +33,13 @@ export default function TerminosPage() {
       <Seccion titulo="Qué hace">
         <p>
           Busca vacantes, las ordena contra tu CV, te avisa de ofertas riesgosas, prepara tu CV y tu carta para cada vacante y llena formularios de postulación
-          y propuestas freelance con tu perfil. Envía formularios solo en Greenhouse, Lever y Ashby: las primeras 5 veces con tu aprobación, después sola únicamente
+          con tu perfil. También arma propuestas freelance que tú copias y pegas. Envía formularios solo en Greenhouse, Lever y Ashby: las primeras 5 veces con tu aprobación, después sola únicamente
           si tú lo activas, con un máximo de 10 al día.
         </p>
+      </Seccion>
+
+      <Seccion titulo="Quién puede usarlo">
+        <p>Personas de 18 años o más. Al crear tu cuenta confirmas tu edad y aceptas estos términos y el aviso de privacidad.</p>
       </Seccion>
 
       <Seccion titulo="Tu responsabilidad">
@@ -49,7 +51,7 @@ export default function TerminosPage() {
           </li>
           <li>
             Cada portal de empleo o de proyectos tiene sus propias reglas. Úsalo respetándolas: {APP_NAME} no resuelve captchas, no acepta términos por ti y
-            en Workana, Upwork y Freelancer.com solo pone tu propuesta en su cuadro; el envío lo haces tú.
+            su extensión no funciona en Workana, Upwork ni Freelancer.com: ahí la propuesta la pegas y la envías tú.
           </li>
           <li>Cuida tu cuenta: no compartas tu acceso. Si ves algo raro, cierra sesión en todos lados desde la app.</li>
         </ul>

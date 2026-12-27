@@ -10,9 +10,10 @@ export type TipoToken = "sesion" | "extension" | "paso2";
 export const COOKIE_SESION = "et_sesion";
 /** Contraseña correcta, falta el código de la app de autenticación. Dura 5 minutos. */
 export const COOKIE_PASO2 = "et_paso2";
-export const DURACION = { sesion: 30 * 24 * 3600, extension: 365 * 24 * 3600, paso2: 5 * 60 } as const;
+export const DURACION = { sesion: 30 * 24 * 3600, extension: 90 * 24 * 3600, paso2: 5 * 60 } as const;
 
-export const accesoConContrasena = (env: Record<string, string | undefined> = process.env) => env.EMPLEATECH_AUTH === "1";
+/** En Vercel siempre, aunque falte la variable: una vista previa comparte la base real y no puede quedar abierta. */
+export const accesoConContrasena = (env: Record<string, string | undefined> = process.env) => env.EMPLEATECH_AUTH === "1" || env.VERCEL === "1";
 
 export function secretoDeSesion(env: Record<string, string | undefined> = process.env): string {
   const s = env.EMPLEATECH_SECRETO?.trim() ?? "";

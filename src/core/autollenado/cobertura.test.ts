@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SITIOS_FORMULARIO, SITIOS_PROPUESTA, coberturaDe } from "./cobertura";
+import { SITIOS_FORMULARIO, coberturaDe, sinExtension } from "./cobertura";
 import { escanear } from "./dom";
 import { claveDePostulacion } from "./url";
 
@@ -15,13 +15,19 @@ const hostsDe = (script: string) =>
 describe("dónde trabaja la extensión", () => {
   it("la app dice lo mismo que el manifest: ningún sitio se queda sin aviso ni con un aviso falso", () => {
     expect([...SITIOS_FORMULARIO].sort()).toEqual(hostsDe("contenido.js").sort());
-    expect([...SITIOS_PROPUESTA].sort()).toEqual(hostsDe("propuesta.js").sort());
   });
 
-  it("distingue formulario, propuesta y lo que se llena a mano", () => {
+  it("no entra en Upwork, Workana ni Freelancer.com", () => {
+    const todos = manifest.content_scripts.flatMap((c) => c.matches);
+    expect(todos.filter((m) => /upwork|workana|freelancer/.test(m))).toEqual([]);
+    for (const u of ["https://www.upwork.com/jobs/~01", "https://upwork.com/x", "https://www.workana.com/job/x", "https://www.freelancer.com/projects/a/b"]) expect(sinExtension(u), u).toBe(true);
+    for (const u of ["https://jobs.lever.co/acme/1", "https://notupwork.com/", "about:blank", undefined]) expect(sinExtension(u), String(u)).toBe(false);
+  });
+
+  it("distingue formulario, copiar y pegar y lo que se llena a mano", () => {
     expect(coberturaDe("https://job-boards.greenhouse.io/acme/jobs/1")).toBe("formulario");
     expect(coberturaDe("https://app.usebraintrust.com/jobs/17940/")).toBe("formulario");
-    expect(coberturaDe("https://www.workana.com/job/x")).toBe("propuesta");
+    expect(coberturaDe("https://www.workana.com/job/x")).toBe("copiar");
     expect(coberturaDe("https://www.linkedin.com/jobs/view/1")).toBeNull();
     expect(coberturaDe(undefined)).toBeNull();
   });

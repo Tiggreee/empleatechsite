@@ -4,6 +4,7 @@ import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
 import { hashear, verificar } from "@/server/contrasena";
 import {
   activarTotp,
+  borrarCuenta,
   cambiarHash,
   desactivarTotp,
   guardarTotpPendiente,
@@ -13,7 +14,7 @@ import {
   renovarSello,
   type Cuenta,
 } from "@/server/cuenta";
-import { comprobarSegundoFactor, conSesion, palabrasDelSitio, sesionVigente, sinCache } from "@/server/dosPasos";
+import { comprobarSegundoFactor, conSesion, palabrasDelSitio, sesionVigente, sinCache, sinSesion } from "@/server/dosPasos";
 import { CLAVE_CODIGOS, apartarOBloquear as apartar, ipDeCliente, limpiarIntentos } from "@/server/intentos";
 import { accesoConContrasena, secretoDeSesion } from "@/server/sesion";
 import { usuarioDeLaPeticion } from "@/server/usuario";
@@ -56,6 +57,13 @@ export async function POST(request: Request) {
     const body = await leerJson(request, 5_000);
     const id = await invitado(request);
     if (id && body.accion === "cerrar-sesiones") return conSesion({ ok: true }, await renovarSelloInvitado(id));
+    if (id && body.accion === "borrar-cuenta") {
+      if (body.confirmacion !== "BORRAR") throw new ErrorHttp(400, "Escribe BORRAR para confirmar.");
+      await borrarCuenta(id);
+      const res = sinSesion({ ok: true });
+      res.headers.set("Clear-Site-Data", '"storage"');
+      return res;
+    }
     const cuenta = await cuentaConSesion(request);
     const ip = `ip:${ipDeCliente(request.headers)}`;
     const texto = (v: unknown) => (typeof v === "string" ? v : "");

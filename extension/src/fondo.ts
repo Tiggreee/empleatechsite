@@ -2,7 +2,9 @@
  * Service worker de la extensión: el único que habla con tu instalación de EmpleaTech. Las páginas de los ATS nunca
  * ven tu perfil completo; solo reciben lo que la extensión escribe en sus campos.
  */
-import { CLAVE_ENVIO, estadoDeHoy, TOPE_DIARIO, urlDelFormulario, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { CLAVE_BITACORA, CLAVE_ENVIO, estadoDeHoy, TOPE_DIARIO, urlDelFormulario, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { sinExtension } from "@/core/autollenado/cobertura";
+import { esSensible } from "@/core/perfil/sensibles";
 import { carpetaDelDia, esCvViejo, nombreSeguroDocx } from "@/core/documentos/carpetaCv";
 import { baseDeLaApp, tokenDeLaApp } from "./config";
 
@@ -173,9 +175,22 @@ async function activarEn(tabId: number) {
   await chrome.scripting.executeScript({ target, func: () => (globalThis as { empleatechActivar?: () => void }).empleatechActivar?.() });
 }
 
+/** Al actualizarse: quita del registro local las respuestas sensibles que guardaron versiones anteriores. */
+chrome.runtime.onInstalled.addListener(() => {
+  void chrome.storage.local.get(CLAVE_BITACORA).then(async (g) => {
+    const registros = g[CLAVE_BITACORA] as { respuestas?: { etiqueta?: string; valor?: string }[] }[] | undefined;
+    if (!Array.isArray(registros)) return;
+    const limpios = registros.map((r) => ({ ...r, respuestas: (r.respuestas ?? []).filter((x) => !esSensible(x.etiqueta ?? "", x.valor ?? "")) }));
+    await chrome.storage.local.set({ [CLAVE_BITACORA]: limpios });
+  });
+});
+
 chrome.action.onClicked.addListener((tab) => {
   // En páginas de Chrome (ajustes, la tienda) no se puede inyectar nada: no hay qué llenar.
-  if (tab.id !== undefined) void activarEn(tab.id).catch(() => undefined);
+  if (tab.id === undefined) return;
+  // En Upwork, Workana y Freelancer.com no se toca la página: se abre la app para armar la propuesta y copiarla.
+  if (sinExtension(tab.url)) return void baseDeLaApp().then((base) => chrome.tabs.create({ url: `${base}/freelance` }));
+  void activarEn(tab.id).catch(() => undefined);
 });
 
 chrome.runtime.onMessage.addListener((msg: Mensaje, remitente, responder) => {

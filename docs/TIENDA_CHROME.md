@@ -13,7 +13,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 ## Ficha de la tienda
 
 - **Nombre:** EmpleaTech (sale del manifest).
-- **Resumen (máx. 132):** Llena tus formularios de postulación y tus propuestas freelance con tu perfil de EmpleaTech. Envía los completos, con tope diario.
+- **Resumen (máx. 132):** Llena tus formularios de postulación con tu perfil de EmpleaTech. Envía los completos, con tope diario.
 - **Categoría:** Productividad → Herramientas.
 - **Idioma:** Español (Latinoamérica).
 - **Descripción** (sin enumerar plataformas: la primera versión se rechazó por «spam de palabras clave», Yellow Argon,
@@ -24,7 +24,6 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
   >
   > Qué hace:
   > • En los formularios de postulación de las plataformas de reclutamiento compatibles, llena tus datos, contesta las preguntas que ya conoce, adjunta tu CV y tu carta para esa vacante y marca en rojo lo que falta.
-  > • En las plataformas de proyectos freelance compatibles, arma una propuesta para el proyecto que tienes abierto y la pone en su cuadro.
   > • Cuando envías, registra la postulación en tu seguimiento y aprende tus respuestas nuevas para la próxima vez.
   >
   > Qué no hace:
@@ -43,7 +42,7 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
 
 ## Prácticas de privacidad
 
-- **Propósito único:** Llenar formularios de postulación a empleos y propuestas freelance con el perfil del usuario guardado en su cuenta de EmpleaTech. Actúa a petición del usuario y solo envía formularios completos cuando el usuario lo aprueba o activa el envío automático, con un máximo de 10 al día.
+- **Propósito único:** Llenar formularios de postulación a empleos con el perfil del usuario guardado en su cuenta de EmpleaTech. Actúa a petición del usuario y solo envía formularios completos cuando el usuario lo aprueba o activa el envío automático, con un máximo de 10 al día.
 - **Justificación de permisos:**
   - `storage`: guarda en el navegador la dirección de la cuenta de EmpleaTech del usuario y su token de conexión, si activó el envío automático, el contador de envíos del día y un registro de los últimos 100 formularios enviados (dirección, fecha y respuestas) para no mandar dos veces la misma postulación y poder revisar qué se envió.
   - `activeTab` y `scripting`: cuando el usuario hace clic en el icono de la extensión, muestra el panel de autollenado en esa pestaña, aunque el formulario esté en otro sitio. No hay acceso sin ese clic; solo se ejecuta código incluido en el paquete.
@@ -51,14 +50,14 @@ listo para copiar. Cuenta: de **no comerciante** (la extensión es gratis, sin a
   - Permiso de host `https://empleatech.site/*`: la extensión pide a la cuenta del usuario su perfil, su CV y su carta para la vacante abierta, y registra la postulación cuando el usuario la envía.
   - Permisos de host `http://localhost/*` y `http://127.0.0.1/*`: para quien usa EmpleaTech instalado en su propia computadora.
   - Permiso opcional `https://*/*`: solo se pide (con aviso de Chrome) si el usuario aloja su EmpleaTech en otra dirección y la escribe en las opciones.
-  - Scripts de contenido en Greenhouse, Lever, Ashby y Braintrust (formularios de postulación) y en Workana, Upwork y Freelancer.com (propuestas): leen las preguntas del formulario o el texto del proyecto y escriben las respuestas cuando el usuario pulsa el botón de la extensión. En empleatech.site y localhost: solo avisan que la extensión está instalada y reciben la conexión de un clic.
+  - Scripts de contenido en Greenhouse, Lever, Ashby y Braintrust (formularios de postulación): leen las preguntas del formulario y escriben las respuestas cuando el usuario pulsa el botón de la extensión. En empleatech.site y localhost: solo avisan que la extensión está instalada y reciben la conexión de un clic.
 - **¿Usa código remoto?** No. Todo el código va en el paquete.
 - **Datos que maneja** (marcar; declarar de más no se penaliza, declarar de menos sí):
   - Información de identificación personal (nombre, correo, teléfono, ciudad y LinkedIn del perfil, para llenar formularios).
   - Información de autenticación (el token de conexión, guardado solo en el navegador).
   - Historial web (solo la URL y el título de la página del formulario que el usuario envía).
   - Actividad del usuario (solo el clic en el botón de envío de esos formularios).
-  - Contenido de sitios web (preguntas del formulario, respuestas a preguntas nuevas y texto del proyecto abierto).
+  - Contenido de sitios web (preguntas del formulario, respuestas a preguntas nuevas, salvo las sensibles, que se descartan).
   - No marcar: salud, finanzas, comunicaciones personales, ubicación.
 - **Certificaciones** (marcar las tres): no se venden ni transfieren datos a terceros fuera de los casos permitidos; no se usan para fines ajenos al propósito único; no se usan para determinar solvencia ni para préstamos.
 - **Política de privacidad:** https://empleatech.site/privacidad

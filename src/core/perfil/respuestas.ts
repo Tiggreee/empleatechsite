@@ -18,9 +18,6 @@ export type Disponibilidad = (typeof DISPONIBILIDADES)[number];
 export const NIVELES_INGLES = ["basico", "intermedio", "avanzado", "nativo"] as const;
 export type NivelIngles = (typeof NIVELES_INGLES)[number];
 
-/** Valor por defecto en las preguntas voluntarias de diversidad de formularios de EE. UU. */
-export const PREFIERO_NO_DECIR = "Prefiero no decir";
-
 export const ETIQUETAS = {
   modalidad: { remoto: "Remoto", hibrido: "Híbrido", presencial: "Presencial" } satisfies Record<Modalidad, string>,
   disponibilidad: { inmediata: "Inmediata", "2-semanas": "En 2 semanas", "1-mes": "En 1 mes", fecha: "A partir de una fecha" } satisfies Record<Disponibilidad, string>,
@@ -32,13 +29,6 @@ export interface Salario {
   monto: number;
   moneda: Moneda;
   periodo: Periodo;
-}
-
-export interface Diversidad {
-  genero: string;
-  etnia: string;
-  discapacidad: string;
-  veterano: string;
 }
 
 export interface Respuestas {
@@ -53,13 +43,11 @@ export interface Respuestas {
   requierePatrocinio?: boolean;
   aniosExperiencia?: number;
   nivelIngles?: NivelIngles;
-  diversidad: Diversidad;
 }
 
 export const RESPUESTAS_VACIAS: Respuestas = {
   modalidades: [],
   paisesAutorizado: [],
-  diversidad: { genero: PREFIERO_NO_DECIR, etnia: PREFIERO_NO_DECIR, discapacidad: PREFIERO_NO_DECIR, veterano: PREFIERO_NO_DECIR },
 };
 
 export type PreguntaClave = "salario" | "disponibilidad" | "modalidades" | "paisesAutorizado" | "requierePatrocinio" | "aniosExperiencia" | "nivelIngles";
@@ -112,14 +100,10 @@ function bool(x: unknown): boolean | undefined {
   return typeof x === "boolean" ? x : undefined;
 }
 
-function textoCorto(x: unknown): string {
-  return typeof x === "string" && x.trim() ? x.trim().slice(0, 80) : PREFIERO_NO_DECIR;
-}
-
 export function sanitizarRespuestas(crudo: unknown): Respuestas {
   if (typeof crudo !== "object" || crudo === null) return RESPUESTAS_VACIAS;
   const o = crudo as Record<string, unknown>;
-  const r: Respuestas = { ...RESPUESTAS_VACIAS, diversidad: { ...RESPUESTAS_VACIAS.diversidad } };
+  const r: Respuestas = { ...RESPUESTAS_VACIAS };
 
   const s = o.salario as Record<string, unknown> | undefined;
   if (s && typeof s === "object" && typeof s.monto === "number" && Number.isFinite(s.monto) && s.monto > 0 && s.monto < 1e9) {
@@ -143,11 +127,6 @@ export function sanitizarRespuestas(crudo: unknown): Respuestas {
     r.aniosExperiencia = Math.round(o.aniosExperiencia * 2) / 2;
   }
   r.nivelIngles = de(NIVELES_INGLES, o.nivelIngles);
-
-  const d = o.diversidad as Record<string, unknown> | undefined;
-  if (d && typeof d === "object") {
-    r.diversidad = { genero: textoCorto(d.genero), etnia: textoCorto(d.etnia), discapacidad: textoCorto(d.discapacidad), veterano: textoCorto(d.veterano) };
-  }
 
   // Sin claves con undefined: así el JSON guardado es estable.
   return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as unknown as Respuestas;

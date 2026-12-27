@@ -4,7 +4,7 @@
  */
 import { idiomaDelFormulario, type DatosAutollenado } from "@/core/autollenado/campos";
 import { asignarValor, capturarRespuestas, elegirListas, elegirSugerencias, escanear, llenarFormulario, parecePostulacionEnviada, verificar } from "@/core/autollenado/dom";
-import { CLAVE_ENVIO, decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
+import { CLAVE_BITACORA, CLAVE_ENVIO, decidirEnvio, estadoDeHoy, SUPERVISADAS, TOPE_DIARIO, type EstadoEnvio } from "@/core/autollenado/envioAuto";
 import { MARCA_IA, SUPERVISADAS_IA, fuentesDe, pedidoPara, preguntasAbiertas, respuestaValida, type PedidoIa, type VacanteIa } from "@/core/autollenado/respuestaIa";
 import { claveDePostulacion } from "@/core/autollenado/url";
 import type { ModoEnvio } from "@/core/reporte/reporteDiario";
@@ -24,7 +24,6 @@ interface Respuesta {
 
 const PENDIENTE = "empleatech-envio";
 const MIN_CAMPOS = 3;
-const CLAVE_BITACORA = "bitacoraEnvios";
 const ESPERA_MS = 8000;
 
 async function leerEstado(): Promise<EstadoEnvio> {

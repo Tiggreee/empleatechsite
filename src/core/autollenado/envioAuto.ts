@@ -8,6 +8,8 @@ export const TOPE_DIARIO = 10;
 export const SUPERVISADAS = 5;
 /** Dónde guarda la extensión este estado (chrome.storage.local). */
 export const CLAVE_ENVIO = "envioAutomatico";
+/** Dónde guarda la extensión el registro de los últimos 100 envíos (chrome.storage.local). */
+export const CLAVE_BITACORA = "bitacoraEnvios";
 
 export interface EstadoEnvio {
   auto: boolean;

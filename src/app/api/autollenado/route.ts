@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
-import { datosParaFormulario, descartarCerrada, guardarAprendidas, ligasDeHoy, propuestaParaProyecto, registrarEnvio } from "@/server/autollenado";
+import { datosParaFormulario, descartarCerrada, guardarAprendidas, ligasDeHoy, registrarEnvio } from "@/server/autollenado";
 import { anotarEnBitacora } from "@/server/bitacora";
 import { usuarioDeLaPeticion } from "@/server/usuario";
 
@@ -85,9 +85,8 @@ export async function POST(request: Request) {
     if (body.tipo === "cerrada") return responder(await descartarCerrada(usuario, urlValida(body.url)), origen);
     if (body.tipo === "aprendizaje") return responder({ guardadas: await guardarAprendidas(usuario, body.items) }, origen);
     if (body.tipo === "propuesta") {
-      const titulo = typeof body.titulo === "string" ? body.titulo : "";
-      const texto = typeof body.texto === "string" ? body.texto.slice(0, 20_000) : "";
-      return responder(await propuestaParaProyecto(usuario, urlValida(body.url), titulo, texto), origen);
+      // La pedía la extensión 1.2.0 dentro de Upwork, Workana y Freelancer.com; ahora se arma en la app y la pegas tú.
+      throw new ErrorHttp(410, "Las propuestas ahora se arman en tu EmpleaTech, en Freelance: pega ahí la descripción y copia tu propuesta.");
     }
     throw new ErrorHttp(400, "Tipo de evento desconocido.");
   } catch (error) {

@@ -8,6 +8,7 @@ import { puestoYEmpresa } from "@/core/autollenado/envio";
 import { estudioMasAlto } from "@/core/autollenado/estudios";
 import { claveDePostulacion, clavesDeVacante } from "@/core/autollenado/url";
 import { respuestasConElCv } from "@/core/perfil/delCv";
+import { esSensible } from "@/core/perfil/sensibles";
 import type { PerfilJson } from "@/core/perfil/estructurado";
 import { cvActivo, estructuradoDe } from "@/core/perfil/perfil";
 import { SELLO_ITEMS, analizarOferta, crear, marcarPostulada } from "@/core/seguimiento/seguimiento";
@@ -34,6 +35,10 @@ export interface RespuestaAutollenado {
 
 const MAX_APRENDIDAS = 500;
 
+/** La extensión 1.2.0 y anteriores leen este campo y fallan sin él. No es un dato tuyo: siempre dice lo mismo. */
+const NO_DECIR = "Prefiero no decir";
+const DIVERSIDAD_FIJA = { diversidad: { genero: NO_DECIR, etnia: NO_DECIR, discapacidad: NO_DECIR, veterano: NO_DECIR } };
+
 /** Nombre de archivo sin caracteres raros: algunos ATS rechazan acentos o signos. */
 function nombreArchivo(...partes: string[]): string {
   const base = partes
@@ -59,7 +64,7 @@ async function leerAprendidas(usuario: string): Promise<Record<string, string>> 
   const { rows } = await consulta(usuario, `select aprendidas_json from profiles where id = $1`, [usuario]);
   const crudo = rows[0]?.aprendidas_json;
   if (!crudo || typeof crudo !== "object") return {};
-  return Object.fromEntries(Object.entries(crudo as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string"));
+  return Object.fromEntries(Object.entries(crudo as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === "string" && !esSensible(e[0], e[1])));
 }
 
 function partirNombre(completo: string): { nombre: string; apellido: string } {
@@ -115,7 +120,7 @@ export async function datosParaFormulario(usuario: string, url: string, ahora = 
   const [pdfCv, pdfCarta] = await Promise.all([cvAPdf(doc, idioma), carta ? cartaAPdf(carta, nombre) : Promise.resolve(undefined)]);
   return {
     // El formulario sí toma de tu CV lo que no contestaste (años, inglés, país); la carta de arriba, solo lo declarado.
-    datos: datosDelPerfil(base, { respuestas: respuestasConElCv(perfil.respuestas, base, ahora), carta, cvTexto: cvATexto(doc, idioma), aprendidas }, ahora),
+    datos: datosDelPerfil(base, { respuestas: { ...respuestasConElCv(perfil.respuestas, base, ahora), ...DIVERSIDAD_FIJA }, carta, cvTexto: cvATexto(doc, idioma), aprendidas }, ahora),
     ...(vacante ? { vacante: { id: vacante.id, titulo: vacante.titulo, empresa: vacante.empresa, descripcion: (vacante.descripcion ?? "").slice(0, 3000) } } : {}),
     ...(abierta ? { enProceso: abierta.puesto } : {}),
     archivos: {
@@ -162,29 +167,6 @@ export async function descartarCerrada(usuario: string, url: string): Promise<{ 
   return { descartada: Boolean(vacante) };
 }
 
-export interface PropuestaParaProyecto {
-  titulo: string;
-  propuesta: string;
-  idioma: IdiomaDoc;
-  enfasis: string[];
-  brechas: string[];
-}
-
-/**
- * Propuesta para un proyecto freelance que tienes abierto. Si el proyecto llegó por tu búsqueda se usa su descripción
- * completa; si no (Workana, Upwork), lo que la extensión leyó de la página.
- */
-export async function propuestaParaProyecto(usuario: string, url: string, tituloPagina: string, textoPagina: string, ahora = new Date()): Promise<PropuestaParaProyecto> {
-  const [{ perfil }, vacante] = await Promise.all([loadState(usuario), vacantePorUrl(usuario, url)]);
-  const cv = cvActivo(perfil);
-  if (!cv) throw new ErrorVacantes(409, "Primero sube tu CV en EmpleaTech.");
-  const titulo = (vacante?.titulo ?? tituloPagina).trim().slice(0, 300);
-  const texto = (vacante?.descripcion ?? textoPagina).trim();
-  if (texto.length < 40) throw new ErrorVacantes(400, "No encontré la descripción del proyecto en esta página. Abre la página del proyecto y vuelve a intentar.");
-  const d = prepararDocumentos(estructuradoDe(cv), { titulo: titulo || "tu proyecto", empresa: vacante?.empresa ?? "", texto, tipo: "proyecto" }, perfil.respuestas, ahora);
-  return { titulo: titulo || "Proyecto freelance", propuesta: d.propuesta, idioma: d.idioma, enfasis: d.enfasis.slice(0, 8), brechas: d.brechas.slice(0, 8) };
-}
-
 /** Guarda lo que respondiste a mano para reutilizarlo en el siguiente formulario. */
 export async function guardarAprendidas(usuario: string, items: unknown): Promise<number> {
   if (!Array.isArray(items)) return 0;
@@ -194,6 +176,8 @@ export async function guardarAprendidas(usuario: string, items: unknown): Promis
     if (typeof o.clave !== "string" || typeof o.valor !== "string") continue;
     const clave = o.clave.trim().slice(0, 160);
     const valor = o.valor.trim().slice(0, 2000);
+    // Las extensiones de antes de la 1.3.0 todavía las mandan: aquí se descartan.
+    if (esSensible(clave, valor)) continue;
     if (clave.length >= 4 && valor) nuevas[clave] = valor;
   }
   if (!Object.keys(nuevas).length) return 0;

@@ -181,25 +181,10 @@ function FormRespuestas({ inicial, cv, onGuardar }: { inicial: Respuestas; cv: P
         </select>
       </Pregunta>
 
-      <details className="border-t border-linea pt-4">
-        <summary className="cursor-pointer text-sm text-cian">Encuesta voluntaria de diversidad (formularios de EE. UU.)</summary>
-        <p className="mt-2 text-xs text-tenue">Es opcional y no afecta tu postulación. Por defecto respondemos «Prefiero no decir».</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {(
-            [
-              ["genero", "Género"],
-              ["etnia", "Origen étnico"],
-              ["discapacidad", "Discapacidad"],
-              ["veterano", "Veterano de EE. UU."],
-            ] as const
-          ).map(([k, etiqueta]) => (
-            <label key={k} className="block text-sm">
-              <span className="mb-1 block text-xs text-tenue">{etiqueta}</span>
-              <input className="campo" value={r.diversidad[k]} onChange={(e) => cambiar({ diversidad: { ...r.diversidad, [k]: e.target.value } })} />
-            </label>
-          ))}
-        </div>
-      </details>
+      <p className="border-t border-linea pt-4 text-xs text-tenue">
+        Género, origen étnico, discapacidad y veterano: no los pedimos ni los guardamos. Si un formulario los pregunta, elegimos «Prefiero no decir»; si no hay esa
+        opción, contestas tú.
+      </p>
 
       <div className="border-t border-linea pt-4">
         <Boton

@@ -17,7 +17,7 @@ const CODIGO = "https://github.com/Tiggreee/empleatechsite";
 
 const CAPTURAS = [
   { src: formulario, alt: "La extensión llenando un formulario de postulación", pie: "La extensión llena el formulario de la vacante." },
-  { src: propuesta, alt: "La extensión preparando una propuesta para un proyecto freelance", pie: "Prepara propuestas para proyectos freelance." },
+  { src: propuesta, alt: "EmpleaTech con una propuesta lista para copiar, armada con la descripción de un proyecto freelance", pie: "Prepara propuestas freelance para copiar y pegar." },
   { src: conectar, alt: "Pantalla para conectar la extensión con la app", pie: "La extensión se conecta a tu app con un botón." },
 ];
 

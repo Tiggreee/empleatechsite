@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { evaluarContrasena } from "@/core/acceso/fuerza";
 import Medidor from "@/features/acceso/Medidor";
+import { borrarEstadoLocal } from "@/storage/almacenes";
 import { pedir } from "@/features/vacantes/cliente";
 import { Aviso, Boton, Insignia, Tarjeta } from "@/ui/ui";
 import Qr from "./Qr";
@@ -356,6 +357,51 @@ function CerrarSesiones() {
   );
 }
 
+/** Solo cuentas de Google: borra todo lo suyo, también el correo con el que entra. */
+function BorrarCuenta() {
+  const [texto, setTexto] = useState("");
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <Tarjeta titulo="Borrar mi cuenta">
+      <p className="mb-3 text-sm text-tenue">
+        Se borra todo: tu CV, tus respuestas, tus vacantes, tus postulaciones y el correo con el que entras. No se puede deshacer. Lo que ya enviaste a una empresa lo
+        tiene esa empresa.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          setBorrando(true);
+          setError(null);
+          void post({ accion: "borrar-cuenta", confirmacion: texto.trim().toUpperCase() })
+            .then(() => {
+              borrarEstadoLocal();
+              window.location.replace("/entrar?cuenta=borrada");
+            })
+            .catch((e: unknown) => {
+              setError(mensaje(e, "No se pudo borrar tu cuenta."));
+              setBorrando(false);
+            });
+        }}
+      >
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium">Escribe BORRAR para confirmar</span>
+          <input className="campo max-w-60" value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+        <Boton type="submit" variante="peligro" disabled={borrando || texto.trim().toUpperCase() !== "BORRAR"}>
+          {borrando ? "Borrando…" : "Borrar mi cuenta y todos mis datos"}
+        </Boton>
+      </form>
+      {error && (
+        <Aviso tono="riesgo" className="mt-4">
+          {error}
+        </Aviso>
+      )}
+    </Tarjeta>
+  );
+}
+
 export default function Seguridad() {
   const [estado, setEstado] = useState<Estado | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -374,6 +420,7 @@ export default function Seguridad() {
       <>
         <Aviso tono="ok">Entras con Google: la contraseña y la verificación en dos pasos se administran en tu cuenta de Google.</Aviso>
         <CerrarSesiones />
+        <BorrarCuenta />
       </>
     );
   }

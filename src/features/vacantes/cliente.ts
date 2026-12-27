@@ -5,11 +5,11 @@ import type { PreferenciasBusqueda } from "@/core/vacantes/preferencias";
 import type { FuenteId, SalarioVacante, Vacante } from "@/core/vacantes/vacante";
 import type { Tono } from "@/ui/ui";
 
-/** Antes de abrir el formulario: si la extensión lo llena, pone la propuesta o hay que llenarlo a mano. */
+/** Antes de abrir el formulario: si la extensión lo llena, si se copia y pega la propuesta o si se llena a mano. */
 export function avisoExtension(v: Pick<Vacante, "url" | "urlPostular">): { texto: string; tono: Tono } {
   const c = coberturaDe(v.urlPostular ?? v.url);
   if (c === "formulario") return { texto: "La extensión lo llena", tono: "cian" };
-  if (c === "propuesta") return { texto: "La extensión pone tu propuesta", tono: "cian" };
+  if (c === "copiar") return { texto: "Copias y pegas tu propuesta", tono: "cian" };
   return { texto: "Se llena a mano", tono: "neutro" };
 }
 

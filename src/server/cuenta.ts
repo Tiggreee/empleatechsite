@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { APP_PROFILE_ID } from "@/config/app";
-import { getPool } from "./db";
+import { APP_PROFILE_ID, VERSION_LEGAL } from "@/config/app";
+import { getPool, withTransaction } from "./db";
 import { cupoDeCuentas } from "./cupo";
 
 /**
@@ -118,28 +118,60 @@ export async function usuarioDeSello(sello: string): Promise<string | null> {
 
 export const selloVale = async (sello: string) => (await usuarioDeSello(sello)) !== null;
 
-/** Regreso o alta con Google. Devuelve el sello de la sesión, o null si es alguien nuevo y ya no hay lugar. */
-export async function entrarConGoogle(googleSub: string, correo: string, cupo = cupoDeCuentas()): Promise<string | null> {
-  const cliente = await getPool().connect();
-  try {
-    await cliente.query("begin");
+export type EntradaGoogle = { tipo: "dentro"; sello: string } | { tipo: "aceptar"; nueva: boolean } | { tipo: "cupo" };
+
+/**
+ * Alguien volvió de Google. Entra directo solo si ya tiene cuenta y aceptó la versión vigente del aviso y los términos; si
+ * no, primero acepta (ver aceptarYEntrar). Aquí no se crea ninguna cuenta: sin su aceptación no se guarda nada suyo.
+ */
+export async function entrarConGoogle(googleSub: string, correo: string, cupo = cupoDeCuentas()): Promise<EntradaGoogle> {
+  const { rows } = await getPool().query(
+    `update usuarios set correo = $2, ultimo_acceso = now() where google_sub = $1 and acepto_version = $3 returning sello`,
+    [googleSub, correo, VERSION_LEGAL],
+  );
+  if (rows[0]) return { tipo: "dentro", sello: rows[0].sello as string };
+  const { rows: cuenta } = await getPool().query(
+    `select exists (select 1 from usuarios where google_sub = $1) as existe, (select count(*)::int from usuarios) as total`,
+    [googleSub],
+  );
+  if (cuenta[0].existe) return { tipo: "aceptar", nueva: false };
+  return cuenta[0].total < cupo ? { tipo: "aceptar", nueva: true } : { tipo: "cupo" };
+}
+
+/**
+ * Aceptó: se guarda qué versión y cuándo, y se crea su cuenta si es nueva. Devuelve el sello de la sesión, o null si es
+ * alguien nuevo y ya no hay lugar.
+ */
+export async function aceptarYEntrar(googleSub: string, correo: string, cupo = cupoDeCuentas()): Promise<string | null> {
+  return withTransaction(async (cliente) => {
     // Una alta a la vez: dos registros simultáneos no pueden pasarse del cupo.
     await cliente.query("select pg_advisory_xact_lock(hashtext('empleatech.usuarios'))");
-    let { rows } = await cliente.query(`update usuarios set correo = $2, ultimo_acceso = now() where google_sub = $1 returning sello`, [googleSub, correo]);
+    let { rows } = await cliente.query(
+      `update usuarios set correo = $2, ultimo_acceso = now(), acepto_version = $3, acepto_en = now() where google_sub = $1 returning sello`,
+      [googleSub, correo, VERSION_LEGAL],
+    );
     if (!rows.length) {
       ({ rows } = await cliente.query(
-        `insert into usuarios (id, google_sub, correo, sello) select $1, $2, $3, $4 where (select count(*) from usuarios) < $5 returning sello`,
-        [`g-${randomBytes(12).toString("hex")}`, googleSub, correo, nuevoSello(), cupo],
+        `insert into usuarios (id, google_sub, correo, sello, acepto_version, acepto_en)
+          select $1, $2, $3, $4, $5, now() where (select count(*) from usuarios) < $6 returning sello`,
+        [`g-${randomBytes(12).toString("hex")}`, googleSub, correo, nuevoSello(), VERSION_LEGAL, cupo],
       ));
     }
-    await cliente.query("commit");
     return (rows[0]?.sello as string | undefined) ?? null;
-  } catch (error) {
-    await cliente.query("rollback");
-    throw error;
-  } finally {
-    cliente.release();
-  }
+  });
+}
+
+/**
+ * Borra una cuenta de Google por completo: su perfil (y en cascada CVs, vacantes, postulaciones y respuestas) y su correo
+ * e identificador de Google. Su sesión y su extensión dejan de servir en ese momento. No se puede deshacer.
+ */
+export async function borrarCuenta(id: string): Promise<void> {
+  if (id === APP_PROFILE_ID) throw new Error("La cuenta del dueño no se borra desde aquí.");
+  await withTransaction(async (cliente) => {
+    // Primero el acceso: desde aquí ninguna petición nueva entra con esa cuenta.
+    await cliente.query(`delete from usuarios where id = $1`, [id]);
+    await cliente.query(`delete from profiles where id = $1`, [id]);
+  });
 }
 
 /** «Cerrar sesión en todos lados» para una cuenta de Google. */

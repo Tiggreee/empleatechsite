@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DURACION, crearToken, leerToken, rutaPublica, secretoDeSesion } from "./sesion";
+import { DURACION, accesoConContrasena, crearToken, leerToken, rutaPublica, secretoDeSesion } from "./sesion";
 
 const SECRETO = "secreto-de-prueba-unitaria-0123456789-abcdef";
 const AHORA = Date.UTC(2026, 8, 29, 12);
@@ -28,6 +28,12 @@ describe("tokens de sesión y de la extensión", () => {
     expect(await leerToken(t, "extension", `${SECRETO}-otro`, AHORA)).toBeNull();
     for (const malo of ["", "sesion", "a.b.c", "a.b.c.d.e", null, undefined]) expect(await leerToken(malo, "sesion", SECRETO, AHORA)).toBeNull();
     await expect(crearToken("sesion", SECRETO, "no-es-un-sello", AHORA)).rejects.toThrow(/Sello/);
+  });
+
+  it("en internet siempre pide sesión, también en una vista previa sin configurar; en tu computadora no", () => {
+    expect(accesoConContrasena({ VERCEL: "1" })).toBe(true);
+    expect(accesoConContrasena({ EMPLEATECH_AUTH: "1" })).toBe(true);
+    expect(accesoConContrasena({})).toBe(false);
   });
 
   it("exige un secreto largo: sin él nadie entra", () => {

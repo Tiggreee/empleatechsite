@@ -3,9 +3,10 @@ import { evaluarContrasena } from "@/core/acceso/fuerza";
 import { ErrorHttp, leerJson, respuestaError } from "@/server/api";
 import { hashear, verificar } from "@/server/contrasena";
 import { clienteGoogle } from "@/server/google";
-import { crearCuenta, leerCuenta } from "@/server/cuenta";
+import { aceptarYEntrar, crearCuenta, leerCuenta } from "@/server/cuenta";
 import { comprobarSegundoFactor, conPaso2, conSesion, palabrasDelSitio, sesionVigente, sinCache, sinSesion } from "@/server/dosPasos";
 import { CLAVE_CODIGOS, apartarOBloquear as apartar, ipDeCliente, limpiarIntentos } from "@/server/intentos";
+import { COOKIE_REGISTRO, leerRegistro } from "@/server/registro";
 import { accesoConContrasena, crearToken, secretoDeSesion } from "@/server/sesion";
 
 export const runtime = "nodejs";
@@ -19,11 +20,24 @@ function codigoCorrecto(dado: unknown): boolean {
   return timingSafeEqual(h(dado.trim()), h(esperado));
 }
 
+function sinRegistro(res: ReturnType<typeof sinCache>) {
+  res.cookies.set(COOKIE_REGISTRO, "", { httpOnly: true, secure: true, sameSite: "lax", path: "/api/acceso", maxAge: 0 });
+  return res;
+}
+
 export async function GET(request: Request) {
   try {
     if (!accesoConContrasena()) return sinCache({ requerido: false, configurado: true, sesion: true, segundoPaso: false });
     const [cuenta, sesion, paso2] = await Promise.all([leerCuenta(), sesionVigente(request), sesionVigente(request, "paso2")]);
-    return sinCache({ requerido: true, configurado: !!cuenta, sesion: !!sesion, segundoPaso: !sesion && !!paso2, google: !!clienteGoogle() });
+    const registro = sesion ? null : leerRegistro(request);
+    return sinCache({
+      requerido: true,
+      configurado: !!cuenta,
+      sesion: !!sesion,
+      segundoPaso: !sesion && !!paso2,
+      google: !!clienteGoogle(),
+      ...(registro ? { registro: { correo: registro.correo, nueva: registro.nueva } } : {}),
+    });
   } catch (error) {
     return respuestaError(error);
   }
@@ -73,6 +87,18 @@ export async function POST(request: Request) {
       await limpiarIntentos(CLAVE_CODIGOS);
       return conSesion({ ok: true, codigosRestantes: r.restantes }, cuenta.sello);
     }
+
+    if (body.accion === "aceptar") {
+      const registro = leerRegistro(request);
+      if (!registro) throw new ErrorHttp(401, "Pasó mucho tiempo. Pulsa «Entrar con Google» otra vez.");
+      // La casilla también se exige aquí: saltarse la pantalla no crea una cuenta.
+      if (body.acepta !== true) throw new ErrorHttp(400, "Para seguir, marca la casilla.");
+      const sello = await aceptarYEntrar(registro.sub, registro.correo);
+      if (!sello) throw new ErrorHttp(409, "Por ahora no hay lugar para cuentas nuevas.");
+      return sinRegistro(await conSesion({ ok: true }, sello));
+    }
+
+    if (body.accion === "cancelar-registro") return sinRegistro(sinCache({ ok: true }));
 
     throw new ErrorHttp(400, "Acción desconocida.");
   } catch (error) {

@@ -16,6 +16,8 @@ interface EstadoAcceso {
   segundoPaso: boolean;
   /** Las personas invitadas entran con Google. */
   google?: boolean;
+  /** Volvió de Google y falta que acepte el aviso y los términos. */
+  registro?: { correo: string; nueva: boolean };
 }
 
 const ERRORES: Record<string, string> = {
@@ -40,6 +42,65 @@ function destino(): string {
   return rutaDeRegreso(new URLSearchParams(window.location.search).get("volver"), window.location.origin);
 }
 
+/** Último paso con Google: sin marcar la casilla no se crea la cuenta ni se guarda el correo. */
+function Aceptar({ correo, nueva, alCancelar }: { correo: string; nueva: boolean; alCancelar: () => void }) {
+  const [acepta, setAcepta] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const enlace = "font-semibold text-texto underline underline-offset-4";
+
+  async function mandar(accion: "aceptar" | "cancelar-registro") {
+    setEnviando(true);
+    setError(null);
+    try {
+      await pedir("/api/acceso", { method: "POST", body: JSON.stringify({ accion, acepta }) });
+      if (accion === "aceptar") return window.location.assign(destino());
+      alCancelar();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo entrar.");
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        void mandar("aceptar");
+      }}
+    >
+      <p className="text-sm text-tenue">
+        {nueva ? "Vas a crear tu cuenta con " : "Cambiamos el aviso de privacidad o los términos. Acéptalos para seguir con "}
+        <strong className="break-all text-texto">{correo}</strong>.
+      </p>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} required />
+        <span>
+          Tengo 18 años o más, y leí y acepto el{" "}
+          <a className={enlace} href="/privacidad" target="_blank" rel="noopener noreferrer">
+            aviso de privacidad
+          </a>{" "}
+          y los{" "}
+          <a className={enlace} href="/terminos" target="_blank" rel="noopener noreferrer">
+            términos de uso
+          </a>
+          .
+        </span>
+      </label>
+      <div className="flex flex-wrap items-center gap-4">
+        <Boton type="submit" disabled={enviando || !acepta}>
+          {enviando ? "Un momento…" : nueva ? "Crear mi cuenta" : "Aceptar y entrar"}
+        </Boton>
+        <button type="button" className="text-sm text-tenue underline underline-offset-4 hover:text-texto" disabled={enviando} onClick={() => void mandar("cancelar-registro")}>
+          Cancelar
+        </button>
+      </div>
+      {error && <Aviso tono="riesgo">{error}</Aviso>}
+    </form>
+  );
+}
+
 export default function Entrar() {
   const [estado, setEstado] = useState<EstadoAcceso | null>(null);
   const [codigo, setCodigo] = useState("");
@@ -49,6 +110,7 @@ export default function Entrar() {
   const [conRespaldo, setConRespaldo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [cuentaBorrada, setCuentaBorrada] = useState(false);
 
   useEffect(() => {
     pedir<EstadoAcceso>("/api/acceso")
@@ -58,6 +120,7 @@ export default function Entrar() {
           setEstado(e);
           // Sin sesión no se conserva la copia local: la siguiente cuenta que entre en este navegador no la hereda.
           if (e.requerido) borrarEstadoLocal();
+          setCuentaBorrada(new URLSearchParams(window.location.search).get("cuenta") === "borrada");
           setError(ERRORES[new URLSearchParams(window.location.search).get("error") ?? ""] ?? null);
         }
       })
@@ -99,9 +162,23 @@ export default function Entrar() {
 
   const crear = estado && !estado.configurado;
   const paso2 = estado?.segundoPaso;
+  if (estado?.registro) {
+    return (
+      <main className="mx-auto flex max-w-md flex-col px-5 py-16">
+        <Tarjeta titulo={estado.registro.nueva ? "Crea tu cuenta" : "Antes de seguir"}>
+          <Aceptar {...estado.registro} alCancelar={() => setEstado({ ...estado, registro: undefined })} />
+        </Tarjeta>
+      </main>
+    );
+  }
   return (
     <main className="mx-auto flex max-w-md flex-col px-5 py-16">
       <Tarjeta titulo={paso2 ? "Verificación en dos pasos" : crear ? "Crea tu contraseña" : "Entrar a EmpleaTech"}>
+        {cuentaBorrada && (
+          <Aviso tono="ok" className="mb-4">
+            Tu cuenta y todos tus datos se borraron. Si instalaste la extensión, quítala de Chrome para borrar lo que guardó en tu navegador.
+          </Aviso>
+        )}
         {!estado && !error && <p className="text-sm text-tenue">Revisando tu acceso…</p>}
         {estado && paso2 && (
           <form className="space-y-4" onSubmit={(e) => void enviar(e)}>

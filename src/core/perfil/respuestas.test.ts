@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PREFIERO_NO_DECIR, RESPUESTAS_VACIAS, fechaDeInicio, pendientes, sanitizarRespuestas } from "./respuestas";
+import { RESPUESTAS_VACIAS, fechaDeInicio, pendientes, sanitizarRespuestas } from "./respuestas";
 
 const COMPLETAS = {
   salario: { monto: 55000, moneda: "MXN", periodo: "mes" },
@@ -13,10 +13,10 @@ const COMPLETAS = {
 };
 
 describe("respuestas frecuentes", () => {
-  it("sin respuestas, todo está pendiente y la diversidad es «prefiero no decir»", () => {
+  it("sin respuestas, todo está pendiente; los datos sensibles se descartan aunque lleguen", () => {
     const r = sanitizarRespuestas(undefined);
     expect(pendientes(r)).toHaveLength(7);
-    expect(Object.values(r.diversidad)).toEqual([PREFIERO_NO_DECIR, PREFIERO_NO_DECIR, PREFIERO_NO_DECIR, PREFIERO_NO_DECIR]);
+    expect(sanitizarRespuestas({ ...COMPLETAS, diversidad: { genero: "Mujer" } })).not.toHaveProperty("diversidad");
   });
 
   it("respuestas completas no dejan pendientes y normalizan países", () => {

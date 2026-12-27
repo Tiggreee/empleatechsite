@@ -7,6 +7,16 @@ import { RAIZ as root, cargarEntornoLocal } from "./entorno.mjs";
 const migrationsDir = path.join(root, "migrations");
 
 async function main() {
+  // Las vistas previas de Vercel reciben la misma base que producción: solo producción la migra. Si Vercel no dice cuál
+  // es, el despliegue se detiene en vez de arriesgar la base real.
+  if (process.env.VERCEL === "1") {
+    const entorno = process.env.VERCEL_ENV;
+    if (!entorno) throw new Error("Vercel no dijo si esto es producción (VERCEL_ENV): no toqué la base.");
+    if (entorno !== "production") {
+      console.log(`Vista previa (${entorno}): no migro la base real.`);
+      return;
+    }
+  }
   cargarEntornoLocal();
   // Para migrar conviene la conexión directa (Neon la da como DATABASE_URL_UNPOOLED); la de pool, si no hay otra.
   const databaseUrl = process.env.DATABASE_URL_UNPOOLED?.trim() || process.env.DATABASE_URL?.trim();

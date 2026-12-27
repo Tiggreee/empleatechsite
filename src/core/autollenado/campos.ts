@@ -1,5 +1,5 @@
 import { detectarIdioma, prep } from "../analisis/texto";
-import { ETIQUETAS, PREFIERO_NO_DECIR, fechaDeInicio, type Respuestas } from "../perfil/respuestas";
+import { ETIQUETAS, fechaDeInicio, type Respuestas } from "../perfil/respuestas";
 import { paisesDeTexto } from "../vacantes/paises";
 import { NOMBRE_NIVEL, cumpleNivel, nivelQuePide, opcionDeNivel, type EstudiosForm } from "./estudios";
 
@@ -310,8 +310,12 @@ const NOMBRES_MONEDA: Partial<Record<string, RegExp>> = {
   EUR: /\b(euro|euros)\b/,
 };
 
+const CAMPOS_SENSIBLES = new Set<Campo>(["genero", "etnia", "discapacidad", "veterano"]);
+
 /** Índice de la opción a elegir en un select o grupo de radios; -1 si no sabemos cuál. */
 export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta: string, opciones: string[]): number {
+  // Lo sensible nunca sale de lo guardado: se declina, y si no hay esa opción lo contestas tú.
+  if (campo && CAMPOS_SENSIBLES.has(campo)) return opciones.findIndex((o) => DECLINAR.test(o));
   const aprendida = d.aprendidas[normalizarEtiqueta(etiqueta)];
   if (aprendida !== undefined) {
     const i = opciones.findIndex((o) => normalizarEtiqueta(o) === normalizarEtiqueta(aprendida));
@@ -323,14 +327,6 @@ export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta:
 
   const r = d.respuestas;
   switch (campo) {
-    case "genero":
-    case "etnia":
-    case "discapacidad":
-    case "veterano": {
-      const valor = r.diversidad[campo];
-      if (valor === PREFIERO_NO_DECIR) return opciones.findIndex((o) => DECLINAR.test(o));
-      return opciones.findIndex((o) => normalizarEtiqueta(o) === normalizarEtiqueta(valor));
-    }
     case "ingles":
       return r.nivelIngles ? opciones.findIndex((o) => NIVELES_INGLES[r.nivelIngles as string].test(o)) : -1;
     case "moneda": {

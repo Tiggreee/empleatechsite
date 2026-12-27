@@ -110,7 +110,7 @@ export default function Freelance() {
 
       <Tarjeta titulo="Propuesta para un proyecto que encontraste">
         <p className="mb-4 text-sm text-tenue">
-          Workana y Upwork no permiten que una app lea sus proyectos. Ábrelos tú, copia la descripción aquí y te armamos la propuesta con tu evidencia real.
+          Para Upwork, Workana, Freelancer.com o cualquier otra: abre el proyecto, copia su descripción y pégala aquí. Te armamos la propuesta con tu evidencia real; tú la copias, la pegas y la envías. Así cuidas tu cuenta: EmpleaTech no toca esas páginas.
         </p>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">

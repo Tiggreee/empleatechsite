@@ -4,7 +4,8 @@ import path from "node:path";
 import { chromium, expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { CODIGO_PRUEBA } from "../playwright.acceso.config";
-import { codigoTotp, deBase32, pasoDe } from "../src/server/totp";
+import { VERSION_LEGAL } from "../src/config/app";
+import { cifrar, codigoTotp, deBase32, pasoDe } from "../src/server/totp";
 import { urlBaseE2e } from "./preparar-base";
 
 const CONTRASENA = "una frase larga de prueba";
@@ -238,6 +239,60 @@ test("verificación en dos pasos: con la contraseña ya no basta", async ({ page
   // Saltarse el primer paso no sirve: sin la contraseña no hay a qué ponerle código.
   const sinContrasena = await request.post("/api/acceso", { data: { accion: "segundo-paso", codigo: respaldos[1] } });
   expect(sinContrasena.status()).toBe(401);
+});
+
+test("con Google: sin marcar la casilla no hay cuenta; al aceptar entra, y al borrarla no queda nada", async ({ page, context, baseURL }) => {
+  const base = new pg.Client({ connectionString: urlBaseE2e() });
+  await base.connect();
+  try {
+    await base.query("delete from usuarios");
+    const cuentas = async () => (await base.query("select id, acepto_version from usuarios")).rows as { id: string; acepto_version: string }[];
+    // Lo que deja la app cuando Google confirma quién eres (Google de verdad no se puede usar en una prueba).
+    const secreto = "secreto-de-prueba-e2e-no-sirve-fuera-de-aqui-0123456789";
+    const volverDeGoogle = () =>
+      context.addCookies([
+        {
+          name: "et_registro",
+          value: cifrar(Buffer.from(JSON.stringify({ sub: "sub-e2e", correo: "prima@example.com", nueva: true, vence: Date.now() + 60_000, para: "registro" })), secreto),
+          domain: new URL(baseURL as string).hostname,
+          path: "/api/acceso",
+          httpOnly: true,
+          secure: true,
+        },
+      ]);
+
+    await volverDeGoogle();
+    await page.goto("/entrar?volver=/seguridad");
+    await expect(page.getByRole("heading", { name: "Crea tu cuenta" })).toBeVisible();
+    await expect(page.getByText("prima@example.com")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Crear mi cuenta" })).toBeDisabled();
+    // Saltarse la pantalla tampoco sirve.
+    expect((await page.request.post("/api/acceso", { data: { accion: "aceptar" } })).status()).toBe(400);
+    expect(await cuentas()).toEqual([]);
+
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByRole("heading", { name: "Crea tu cuenta" })).toHaveCount(0);
+    expect((await page.request.post("/api/acceso", { data: { accion: "aceptar", acepta: true } })).status()).toBe(401);
+    expect(await cuentas()).toEqual([]);
+
+    await volverDeGoogle();
+    await page.goto("/entrar?volver=/seguridad");
+    await page.getByRole("checkbox", { name: /Tengo 18 años o más/ }).check();
+    await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+    // La dirección de /entrar también termina en «/seguridad» (por volver): se espera a la pantalla, no a la URL.
+    await expect(page.getByRole("heading", { name: "Borrar mi cuenta" })).toBeVisible();
+    expect((await cuentas()).map((c) => c.acepto_version)).toEqual([VERSION_LEGAL]);
+
+    const borrar = page.getByRole("button", { name: "Borrar mi cuenta y todos mis datos" });
+    await expect(borrar).toBeDisabled();
+    await page.getByLabel("Escribe BORRAR para confirmar").fill("borrar");
+    await borrar.click();
+    await expect(page.getByText("Tu cuenta y todos tus datos se borraron.", { exact: false })).toBeVisible();
+    expect(await cuentas()).toEqual([]);
+    expect((await page.request.get("/api/state")).status()).toBe(401);
+  } finally {
+    await base.end();
+  }
 });
 
 test("después de 5 intentos fallidos hay que esperar", async ({ request }) => {
