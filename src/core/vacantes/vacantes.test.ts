@@ -190,6 +190,12 @@ describe("buscarVacantes", () => {
     expect(r.vacantes.map((x) => x.empresa).sort()).toEqual(["Chica", "Grande"]);
   });
 
+  it("con afinidad, el máximo se queda con las que más encajan y no con las primeras", async () => {
+    const lista = [1, 2, 3].map((n) => v({ idExterno: `${n}`, empresa: `E${n}`, titulo: `Backend ${n}` }));
+    const r = await buscarVacantes([fuente("remotive", async () => lista)], { ...consulta, maxPorFuente: 1 }, ctx, { afinidad: (x) => Number(x.idExterno) });
+    expect(r.vacantes.map((x) => x.titulo)).toEqual(["Backend 3"]);
+  });
+
   it("corta las fuentes que no responden a tiempo", async () => {
     const r = await buscarVacantes([fuente("remotive", () => new Promise(() => {}))], consulta, ctx, { timeoutMs: 20 });
     expect(r.reporte[0]).toMatchObject({ estado: "error", detalle: "sin respuesta en 0 s" });

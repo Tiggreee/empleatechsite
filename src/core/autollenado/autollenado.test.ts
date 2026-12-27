@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { sanitizarRespuestas } from "../perfil/respuestas";
-import { clasificar, montoSalario, type DatosAutollenado } from "./campos";
+import { clasificar, elegirOpcion, montoSalario, type DatosAutollenado } from "./campos";
 import { capturarRespuestas, elegirListas, llenarFormulario, parecePostulacionEnviada, verificar } from "./dom";
 
 const HOY = new Date(2026, 8, 28);
@@ -297,5 +297,59 @@ describe("casillas sin name", () => {
       <form><label for="first_name">First Name *</label><input id="first_name" name="first_name" required></form>`;
     expect(() => verificar(document)).not.toThrow();
     expect(verificar(document).map((c) => c.etiqueta)).toEqual(["First Name"]);
+  });
+});
+
+describe("preguntas de cajón vistas en formularios reales", () => {
+  const SI_NO = ["Yes", "No"];
+  const responde = (etiqueta: string, extra: Partial<DatosAutollenado> = {}, opciones = SI_NO) => opciones[elegirOpcion(clasificar(etiqueta), datos(extra), etiqueta, opciones)];
+  const vacante = { empresa: "Scopely", paises: ["MX"] };
+  const sinRelacion = { vacante, respuestas: { ...datos().respuestas, relacionConEmpresas: false } };
+
+  it("dónde vives: contesta por país o región, nunca por ciudad ni cuando también vale mudarse", () => {
+    expect(responde("Are you currently based in Latin America?")).toBe("Yes");
+    expect(responde("Do you live in Mexico?")).toBe("Yes");
+    expect(responde("Do you currently reside in the United States?")).toBe("No");
+    expect(responde("Do you live in Mexico City?")).toBeUndefined();
+    expect(responde("Are you based in Guadalajara?")).toBeUndefined();
+    expect(responde("Are you located in Canada or willing to relocate?")).toBeUndefined();
+    expect(responde("What country are you based in?", {}, ["Brazil", "Mexico"])).toBe("Mexico");
+  });
+
+  it("relación con la empresa: solo «No», solo si lo declaraste y solo sobre esta empresa", () => {
+    const p = "Have you ever worked for Scopely Inc. or a subsidiary in the past?";
+    expect(responde(p, sinRelacion)).toBe("No");
+    expect(responde(p, { vacante })).toBeUndefined();
+    expect(responde(p, { ...sinRelacion, cvTexto: "QA Engineer, Scopely, 2021" })).toBeUndefined();
+    expect(responde("Have you ever worked for a startup?", sinRelacion)).toBeUndefined();
+  });
+
+  it("permiso en «el país del puesto»: solo si la vacante es de un único país", () => {
+    const p = "Are you authorized to work for any employer in the country outlined for this role? Are you legally authorized to work?";
+    expect(responde(p, { vacante })).toBe("Yes");
+    expect(responde(p, { vacante: { empresa: "X", paises: ["MX", "CO"] } })).toBeUndefined();
+  });
+
+  it("no pone un dato tuyo donde preguntan otra cosa", () => {
+    expect(clasificar("Please email me about future job openings")).toBeNull();
+    expect(clasificar("May we contact your current employer?")).toBeNull();
+    expect(clasificar("How did you perform in mathematics at high school?")).toBeNull();
+  });
+
+  it("llena el historial de Greenhouse y los sí o no de texto", () => {
+    document.body.innerHTML = `<form>
+      <label for="company-name-0">Company name*</label><input id="company-name-0" type="text">
+      <label for="title-0">Title*</label><input id="title-0" type="text">
+      <label for="start-date-year-0">Start date year*</label><input id="start-date-year-0" type="text">
+      <input id="current-role-0_1" name="current-role-0" type="checkbox"><label for="current-role-0_1">Current role</label>
+      <label for="v">Will you require visa sponsorship to work in Mexico?</label><input id="v" type="text">
+      <label for="h">How did you hear about this job?</label><input id="h" type="text"></form>`;
+    llenarFormulario(document, datos({ vacante, empleo: { empresa: "Acme", puesto: "Backend", inicio: "2024-10" } }), {}, HOY);
+    expect(valor("#company-name-0")).toBe("Acme");
+    expect(valor("#title-0")).toBe("Backend");
+    expect(valor("#start-date-year-0")).toBe("2024");
+    expect((document.querySelector("#current-role-0_1") as HTMLInputElement).checked).toBe(true);
+    expect(valor("#v")).toBe("No");
+    expect(valor("#h")).toBe("Online job board");
   });
 });

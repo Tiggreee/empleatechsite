@@ -70,10 +70,11 @@ function partirNombre(completo: string): { nombre: string; apellido: string } {
   return { nombre: p.slice(0, n).join(" "), apellido: p.slice(n).join(" ") };
 }
 
-function datosDelPerfil(p: PerfilJson, extra: Pick<DatosAutollenado, "respuestas" | "carta" | "cvTexto" | "aprendidas">, ahora: Date): DatosAutollenado {
+function datosDelPerfil(p: PerfilJson, extra: Pick<DatosAutollenado, "vacante" | "respuestas" | "carta" | "cvTexto" | "aprendidas">, ahora: Date): DatosAutollenado {
   const b = p.basics;
   const red = (n: string) => b.profiles.find((x) => x.network.toLowerCase() === n)?.url;
   const actual = p.work.find((w) => !w.endDate);
+  const ultimo = actual ?? p.work[0];
   return {
     ...partirNombre(b.name),
     nombreCompleto: b.name,
@@ -88,6 +89,7 @@ function datosDelPerfil(p: PerfilJson, extra: Pick<DatosAutollenado, "respuestas
     empresaActual: actual?.name,
     puestoActual: actual?.position,
     estudios: estudioMasAlto(p.education, ahora),
+    ...(ultimo ? { empleo: { empresa: ultimo.name, puesto: ultimo.position, inicio: ultimo.startDate, fin: ultimo.endDate } } : {}),
     ...extra,
   };
 }
@@ -115,7 +117,7 @@ export async function datosParaFormulario(usuario: string, url: string, ahora = 
   const [pdfCv, pdfCarta] = await Promise.all([cvAPdf(doc, idioma), carta ? cartaAPdf(carta, nombre) : Promise.resolve(undefined)]);
   return {
     // El formulario sí toma de tu CV lo que no contestaste (años, inglés, país); la carta de arriba, solo lo declarado.
-    datos: datosDelPerfil(base, { respuestas: respuestasConElCv(perfil.respuestas, base, ahora), carta, cvTexto: cvATexto(doc, idioma), aprendidas }, ahora),
+    datos: datosDelPerfil(base, { respuestas: respuestasConElCv(perfil.respuestas, base, ahora), carta, cvTexto: cvATexto(doc, idioma), aprendidas, ...(vacante ? { vacante: { empresa: vacante.empresa, paises: vacante.paises } } : {}) }, ahora),
     ...(vacante ? { vacante: { id: vacante.id, titulo: vacante.titulo, empresa: vacante.empresa, descripcion: (vacante.descripcion ?? "").slice(0, 3000) } } : {}),
     ...(abierta ? { enProceso: abierta.puesto } : {}),
     archivos: {

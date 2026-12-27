@@ -305,6 +305,12 @@ export default function Hoy() {
               );
             })}
           </ol>
+
+          {pendientes < cola.faltanHoy && (
+            <p className="mt-6 text-sm text-tenue">
+              Hoy {pendientes === 1 ? "hay 1 que sí encaja" : `hay ${pendientes} que sí encajan`} contigo. No completamos tu meta con las que no.
+            </p>
+          )}
         </>
       )}
     </main>

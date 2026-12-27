@@ -17,7 +17,7 @@ const MAX_VACANTE = 3000;
 
 /** Datos que no se le piden a la IA: o son tuyos y no se adivinan, o no son una pregunta de redacción. */
 const NO_SE_REDACTA =
-  /\b(pronouns?|pronombres?|address|direccion|zip|postal|birth|nacimiento|curp|rfc|ssn|social security|passport|pasaporte|password|contrasena|salary|salario|sueldo|phone|telefono|e ?mail|correo|name|nombre|refer\w*|referid\w*|how did you (hear|find)|como te enteraste|donde (viste|encontraste)|url|link to your|website|sitio web|linkedin|github|portfolio|portafolio)\b/;
+  /\b(robots?|captcha|console|certify|certifico|country|pais|pronouns?|pronombres?|address|direccion|zip|postal|birth|nacimiento|curp|rfc|ssn|social security|passport|pasaporte|password|contrasena|salary|salario|sueldo|phone|telefono|e ?mail|correo|name|nombre|refer\w*|referid\w*|how did you (hear|find)|como te enteraste|donde (viste|encontraste)|url|link to your|website|sitio web|linkedin|github|portfolio|portafolio)\b/;
 /** Una pregunta de redacción: termina en «?», pide contar algo o es larga. */
 const ES_PREGUNTA = /\?|^(tell|describe|explain|share|why|what|how|walk us|give us|cuentanos|cuentame|describe|explica|comparte|por que|que |como )/;
 

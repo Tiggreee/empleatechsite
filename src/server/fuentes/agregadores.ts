@@ -5,7 +5,21 @@ import { crearVacante, fechaIso, htmlATexto, modalidadDeTexto, salarioDeTexto, t
 import { arr, definidas, num, obj, str, strs } from "./json";
 
 /** Palabras para las fuentes que buscan del lado del servidor (máximo 3 consultas por búsqueda). */
-const primeras = (c: Consulta) => (c.palabras.length ? c.palabras.slice(0, 3) : [""]);
+const primeras = (c: Consulta, n = 3) => (c.palabras.length ? c.palabras.slice(0, n) : [""]);
+
+/** Las consultas que respondieron: una que falle no tira las demás. Solo es error si fallaron todas. */
+async function alcanzadas(pedidos: Promise<unknown>[]): Promise<unknown[]> {
+  const res = await Promise.allSettled(pedidos);
+  const ok = res.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const fallo = res.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  if (!ok.length && fallo) throw fallo.reason;
+  return ok;
+}
+
+/** La misma vacante sale en varias consultas: se queda una. */
+function unicas(lotes: unknown[], mapear: (json: unknown) => Vacante[]): Vacante[] {
+  return [...new Map(lotes.flatMap(mapear).map((v) => [v.id, v])).values()];
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Get on Board — https://www.getonbrd.com/api/v0
@@ -47,10 +61,8 @@ export const getOnBoard: FuenteVacantes = {
   info: INFO_FUENTES.getonboard,
   async buscar(c: Consulta, ctx: ContextoFuente) {
     const expand = encodeURIComponent('["company","location_tenants"]');
-    const lotes = await Promise.all(
-      primeras(c).map((q) => ctx.http.json(`https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(q)}&per_page=50&page=1&expand=${expand}`)),
-    );
-    return lotes.flatMap(mapearGetOnBoard);
+    const buscar = (q: string) => ctx.http.json(`https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(q)}&per_page=50&page=1&expand=${expand}`);
+    return unicas(await alcanzadas(primeras(c, 8).map(buscar)), mapearGetOnBoard);
   },
 };
 
@@ -196,8 +208,10 @@ export function mapearHimalayas(json: unknown): Vacante[] {
 export const himalayas: FuenteVacantes = {
   info: INFO_FUENTES.himalayas,
   async buscar(c, ctx) {
-    const lotes = await Promise.all(primeras(c).map((q) => ctx.http.json(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(q)}&limit=100`)));
-    return lotes.flatMap(mapearHimalayas);
+    // Entrega de 20 en 20 aunque se pidan más, y sin país devuelve sobre todo las que solo aceptan a otros.
+    const pais = c.paises[0] ? `&country=${encodeURIComponent(c.paises[0])}` : "";
+    const urls = primeras(c, 4).flatMap((q) => [1, 2, 3].map((n) => `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(q)}${pais}&page=${n}`));
+    return unicas(await alcanzadas(urls.map((u) => ctx.http.json(u))), mapearHimalayas);
   },
 };
 

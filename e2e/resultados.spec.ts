@@ -7,7 +7,7 @@ ana.torres@correo.mx
 Experiencia
 Desarrolladora Backend — Acme Pagos
 Ene 2021 – Presente
-- Diseñé APIs REST en Node.js con PostgreSQL y Docker.`;
+- Diseñé APIs REST en Node.js y TypeScript con PostgreSQL, Docker y AWS.`;
 
 test.describe("Qué te funciona", () => {
   test("sin envíos invita a empezar", async ({ page }) => {

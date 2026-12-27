@@ -458,6 +458,8 @@ export interface OpcionesBusqueda {
   /** Ignora el intervalo mínimo (solo pruebas). */
   forzar?: boolean;
   timeoutMs?: number;
+  /** Qué tanto encaja contigo (0 a 100): con él, el máximo por plataforma se queda con las mejores y no con las primeras. */
+  afinidad?: (v: Vacante) => number;
 }
 
 /**
@@ -520,7 +522,9 @@ export async function buscarVacantes(
       try {
         const crudas = await conTiempoLimite(f.buscar(c, ctx), opciones.timeoutMs ?? 20_000);
         const utiles = crudas.filter((v) => coincidePalabras(v, palabras) && pasaFiltros(v, c).ok);
-        const aceptadas = (f.info.necesitaEmpresas ? repartirPorEmpresa(utiles, c.paises) : utiles).slice(0, c.maxPorFuente);
+        const enOrden = f.info.necesitaEmpresas ? repartirPorEmpresa(utiles, c.paises) : utiles;
+        const { afinidad } = opciones;
+        const aceptadas = (afinidad ? enOrden.map((v) => ({ v, a: afinidad(v) })).sort((x, y) => y.a - x.a).map((x) => x.v) : enOrden).slice(0, c.maxPorFuente);
         return { reporte: { ...base, estado: "ok", encontradas: crudas.length, aceptadas: aceptadas.length }, vacantes: aceptadas, ...(f.info.necesitaEmpresas ? { enTablero: crudas } : {}) };
       } catch (e) {
         return { reporte: { ...base, estado: "error", detalle: e instanceof Error ? e.message.slice(0, 200) : "error desconocido" }, vacantes: [] };

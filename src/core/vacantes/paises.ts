@@ -107,6 +107,12 @@ export function paisesEnClave(texto: string | undefined | null): string[] {
   return [...out].sort();
 }
 
+/** ¿El texto nombra una ciudad? «¿Vives en Ciudad de México?» no se contesta con el país. */
+export function nombraCiudad(texto: string): boolean {
+  const f = ` ${plegar(texto)} `;
+  return /\b(city|ciudad|cdmx)\b/.test(f) || Object.keys(CIUDADES).some((c) => f.includes(` ${c} `));
+}
+
 export interface PaisesDeTexto {
   paises: string[];
   mundial: boolean;

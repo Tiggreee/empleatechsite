@@ -1,6 +1,6 @@
 import { detectarIdioma, prep } from "../analisis/texto";
 import { ETIQUETAS, PREFIERO_NO_DECIR, fechaDeInicio, type Respuestas } from "../perfil/respuestas";
-import { paisesDeTexto } from "../vacantes/paises";
+import { nombraCiudad, paisesDeTexto } from "../vacantes/paises";
 import { NOMBRE_NIVEL, cumpleNivel, nivelQuePide, opcionDeNivel, type EstudiosForm } from "./estudios";
 
 /** Qué dato del perfil va en cada campo de un formulario de postulación. */
@@ -38,7 +38,16 @@ export type Campo =
   | "genero"
   | "etnia"
   | "discapacidad"
-  | "veterano";
+  | "veterano"
+  | "viveEn"
+  | "comoSupiste"
+  | "relacionPrevia"
+  | "empleoEmpresa"
+  | "empleoPuesto"
+  | "empleoInicioMes"
+  | "empleoInicioAnio"
+  | "empleoFinMes"
+  | "empleoFinAnio";
 
 export type IdiomaForm = "es" | "en";
 
@@ -59,6 +68,10 @@ export interface DatosAutollenado {
   puestoActual?: string;
   /** Tu estudio terminado de mayor nivel (un bootcamp no cuenta como título). */
   estudios?: EstudiosForm;
+  /** Tu empleo actual o el más reciente, para los formularios que piden el historial. Fechas «AAAA-MM» o «AAAA». */
+  empleo?: { empresa?: string; puesto?: string; inicio?: string; fin?: string };
+  /** De quién es la vacante y en qué países se ofrece: algunas preguntas hablan de «esta empresa» o «el país del puesto». */
+  vacante?: { empresa: string; paises: string[] };
   respuestas: Respuestas;
   carta?: string;
   cvTexto?: string;
@@ -88,10 +101,30 @@ const POR_NOMBRE: Record<string, Campo> = {
   comments: "carta",
   org: "empresaActual",
   location: "ubicacion",
+  "company-name-0": "empleoEmpresa",
+  "title-0": "empleoPuesto",
+  "start-date-month-0": "empleoInicioMes",
+  "start-date-year-0": "empleoInicioAnio",
+  "end-date-month-0": "empleoFinMes",
+  "end-date-year-0": "empleoFinAnio",
+  "school--0": "escuela",
+  "degree--0": "nivelEstudios",
+  "discipline--0": "carrera",
 };
+
+/** Nombran un dato tuyo pero preguntan otra cosa: llenarlas con ese dato sería contestar mal. */
+const PREGUNTA_OTRA_COSA =
+  /\b(email me|may we contact|podemos contactar)\b|\b(how did you perform|degree result|rationale|calificaciones|promedio)\b.*\b(school|university|degree|escuela|universidad|carrera)\b|\bdegree result\b/;
 
 /** El orden importa: la primera regla que coincide gana («visa sponsorship» antes que «authorized to work»). */
 const REGLAS: [Campo, RegExp][] = [
+  ["comoSupiste", /\b(how did you (first )?(hear|find out|learn|find) (about|this|us)|where did you (hear|find|see)|como (te enteraste|supiste|nos conociste|conociste)|donde (viste|encontraste|te enteraste))\b/],
+  [
+    "relacionPrevia",
+    /\b(have you (ever |previously )?(worked (for|at)|been employed (by|at))|(previously|ever) (worked|been employed|employed) (for|at|by)|(been )?referred (to )?by|(family|personal|economic|contractual)\b.*\brelationship|has trabajado (antes |previamente |alguna vez )?(en|para)|te (refirio|recomendo)|familiares? (que trabajen? )?en|parentesco)\b/,
+  ],
+  // Antes que ciudad y ubicación: se contesta con sí o no, no con el lugar.
+  ["viveEn", /^(do you (currently )?(live|reside)|are you (currently )?(based|located|living|residing|in an?)|(actualmente )?(vives|resides|te encuentras|estas ubicad[oa]))\b/],
   ["nombrePreferido", /\b(preferred (first )?name|nombre preferido)\b/],
   ["nombre", /\b(first name|given name|primer nombre|nombre de pila)\b|^nombres?$/],
   ["apellido", /\b(last name|family name|surname|apellidos?)\b/],
@@ -132,9 +165,9 @@ const REGLAS: [Campo, RegExp][] = [
   ["etnia", /\b(race|ethnicity|etnia|hispanic|latino)\b/],
   ["discapacidad", /\b(disability|discapacidad)\b/],
   ["veterano", /\b(veteran|veterano)\b/],
-  ["paisResidencia", /\b(country of residence|pais de residencia|country you (live|reside) in|en que pais vives)\b|^(country|pais)$/],
+  ["paisResidencia", /\b(country of residence|pais de residencia|country you (live|reside) in|en que pais vives|(what|which) country (are you|do you) (currently )?(based|located|living|live|reside|residing))\b|^(country|pais)( place of residence)?$/],
   ["ciudad", /\b(city|ciudad)\b/],
-  ["ubicacion", /\b(location|ubicacion|where are you (based|located)|donde (vives|resides)|current address|residencia)\b/],
+  ["ubicacion", /\b(location|ubicacion|where are you (currently )?(based|located)|donde (vives|resides)|current address|residencia)\b/],
 ];
 
 const AÑOS_DE_ALGO =
@@ -154,6 +187,7 @@ export function clasificar(etiqueta: string, pistas: { nombre?: string; tipo?: s
   if (POR_NOMBRE[nombre]) return POR_NOMBRE[nombre];
   const url = /^urls\[(.+)\]$/.exec(nombre)?.[1];
   const e = normalizarEtiqueta(url ? `${url} ${etiqueta}` : etiqueta);
+  if (e && PREGUNTA_OTRA_COSA.test(e)) return null;
   if (e) {
     for (const [campo, re] of REGLAS) {
       if (!re.test(e)) continue;
@@ -249,6 +283,17 @@ export function valorTexto(campo: Campo, d: DatosAutollenado, idioma: IdiomaForm
       return d.estudios?.carrera;
     case "anioGraduacion":
       return d.estudios?.anioFin;
+    // Las vacantes que te muestra la app salen de la bolsa pública de cada empresa.
+    case "comoSupiste":
+      return d.vacante ? (idioma === "es" ? "Bolsa de trabajo en línea" : "Online job board") : undefined;
+    case "empleoEmpresa":
+      return d.empleo?.empresa;
+    case "empleoPuesto":
+      return d.empleo?.puesto;
+    case "empleoInicioAnio":
+      return d.empleo?.inicio?.slice(0, 4);
+    case "empleoFinAnio":
+      return d.empleo?.fin?.slice(0, 4);
     default:
       return undefined;
   }
@@ -269,10 +314,20 @@ export function montoSalario(d: DatosAutollenado, etiqueta: string): string | un
   return String(Math.round(monto));
 }
 
+const PAIS_DEL_PUESTO = /\b(country|pais)\b.*\b(this|the|este|esta|el|la) (role|position|job|puesto|vacante)\b/;
+
+/** ¿La pregunta habla de la empresa de esta vacante? «¿Has trabajado en una startup?» no pregunta por ella. */
+function hablaDeLaEmpresa(etiqueta: string, empresa: string): boolean {
+  const clave = normalizarEtiqueta(empresa.replace(/\b(job board|careers?|jobs|inc|llc|ltd)\b/gi, " "));
+  return clave.length >= 3 && ` ${normalizarEtiqueta(etiqueta)} `.includes(` ${clave} `);
+}
+
 /** Sí/No para las preguntas cerradas. undefined = no lo sabemos. */
 export function valorSiNo(campo: Campo, d: DatosAutollenado, etiqueta: string): boolean | undefined {
   const r = d.respuestas;
   const paisesPregunta = paisesDeTexto(etiqueta).paises;
+  // «El país del puesto»: solo si la vacante es de un único país.
+  if (!paisesPregunta.length && PAIS_DEL_PUESTO.test(normalizarEtiqueta(etiqueta)) && d.vacante?.paises.length === 1) paisesPregunta.push(d.vacante.paises[0]);
   const autorizadoAhi = paisesPregunta.length ? paisesPregunta.some((p) => r.paisesAutorizado.includes(p)) : undefined;
   switch (campo) {
     case "autorizacion":
@@ -283,6 +338,16 @@ export function valorSiNo(campo: Campo, d: DatosAutollenado, etiqueta: string): 
       return r.requierePatrocinio;
     case "reubicacion":
       return r.reubicacion;
+    case "viveEn": {
+      const e = normalizarEtiqueta(etiqueta);
+      // Tu país contesta por país o región. Por ciudad, o si también vale mudarse o estar fuera, queda para ti.
+      if (!d.paisResidencia || !paisesPregunta.length || nombraCiudad(etiqueta) || /\b(willing|able|open|relocat\w*|outside|not|office|commut\w*|dispuest[oa]|fuera|mudar\w*|oficina)\b/.test(e)) return undefined;
+      return paisesPregunta.includes(d.paisResidencia);
+    }
+    case "relacionPrevia":
+      // Solo «no», solo si tú lo declaraste en tu perfil y tu CV no nombra a la empresa.
+      if (r.relacionConEmpresas !== false || !d.vacante || !hablaDeLaEmpresa(etiqueta, d.vacante.empresa) || hablaDeLaEmpresa(d.cvTexto ?? "", d.vacante.empresa)) return undefined;
+      return false;
     case "tieneTitulo": {
       // Sin título detectado no se contesta «no»: puede que tu CV simplemente no lo diga.
       const pide = nivelQuePide(etiqueta);
@@ -309,6 +374,12 @@ const NOMBRES_MONEDA: Partial<Record<string, RegExp>> = {
   USD: /\b(us dollar|u s dollar|dolar estadounidense|dolares estadounidenses|dolares americanos)\b/,
   EUR: /\b(euro|euros)\b/,
 };
+
+function indicePais(d: DatosAutollenado, opciones: string[]): number {
+  if (!d.paisResidencia) return -1;
+  const nombres = (["en", "es"] as const).map((l) => normalizarEtiqueta(nombrePais(d.paisResidencia, l) ?? ""));
+  return opciones.findIndex((o) => nombres.includes(normalizarEtiqueta(o)) || o.trim().toUpperCase() === d.paisResidencia);
+}
 
 /** Índice de la opción a elegir en un select o grupo de radios; -1 si no sabemos cuál. */
 export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta: string, opciones: string[]): number {
@@ -341,11 +412,8 @@ export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta:
       const nombre = NOMBRES_MONEDA[codigo];
       return opciones.findIndex((o) => new RegExp(`\\b${codigo}\\b`, "i").test(o) || (nombre ? nombre.test(prep(o).folded) : false));
     }
-    case "paisResidencia": {
-      if (!d.paisResidencia) return -1;
-      const nombres = (["en", "es"] as const).map((l) => normalizarEtiqueta(nombrePais(d.paisResidencia, l) ?? ""));
-      return opciones.findIndex((o) => nombres.includes(normalizarEtiqueta(o)) || o.trim().toUpperCase() === d.paisResidencia);
-    }
+    case "paisResidencia":
+      return indicePais(d, opciones);
     case "aniosExperiencia": {
       const n = r.aniosExperiencia;
       if (n === undefined) return -1;
@@ -357,6 +425,17 @@ export function elegirOpcion(campo: Campo | null, d: DatosAutollenado, etiqueta:
         if (/less|menos|under/i.test(o)) return n < nums[0];
         return nums.length >= 2 ? n >= nums[0] && n <= nums[1] : n === nums[0];
       });
+    }
+    case "ubicacion":
+      return indicePais(d, opciones);
+    case "comoSupiste":
+      return d.vacante ? opciones.findIndex((o) => /\b(job boards?|bolsas? de (trabajo|empleo))\b/i.test(o)) : -1;
+    case "empleoInicioMes":
+    case "empleoFinMes": {
+      const mes = Number((campo === "empleoInicioMes" ? d.empleo?.inicio : d.empleo?.fin)?.slice(5, 7));
+      if (!mes) return -1;
+      const nombres = ["en", "es"].map((l) => new Intl.DateTimeFormat(l, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2020, mes - 1, 1))).toLowerCase());
+      return opciones.findIndex((o) => nombres.includes(o.trim().toLowerCase()) || Number(o) === mes);
     }
     case "nivelEstudios":
       return d.estudios ? opcionDeNivel(d.estudios.nivel, opciones) : -1;
