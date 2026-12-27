@@ -1,6 +1,6 @@
 import type { Postulacion } from "../seguimiento/seguimiento";
 import type { VacantePuntuada } from "./busqueda";
-import type { FuenteId } from "./vacante";
+import { FUENTES_DE_EMPRESAS, type FuenteId, type Vacante } from "./vacante";
 
 export interface AjustesCola {
   /** Cuántos empleos quieres postular al día. */
@@ -30,7 +30,16 @@ export function esPostulacionFreelance(p: Postulacion): boolean {
 }
 
 const EN_PROCESO = new Set(["postulada", "entrevista", "oferta"]);
-const mismaEmpresa = (nombre: string) => nombre.trim().toLowerCase();
+/** «Spin - Job Board», «Job Board Spin» y «Spin Careers» son la misma empresa con varios tableros. */
+const mismaEmpresa = (nombre: string) =>
+  nombre
+    .toLowerCase()
+    .replace(/\b(job board|careers?|jobs)\b/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim() || nombre.trim().toLowerCase();
+
+/** La extensión sabe llenar y enviar su formulario; en las demás plataformas se llena a mano. */
+const laLlenaLaExtension = (v: Vacante) => (FUENTES_DE_EMPRESAS as readonly string[]).includes(v.ats ?? v.fuente);
 
 /** La postulación que sigue en proceso con esa empresa: mandar otra mientras tanto juega en tu contra. */
 export function postulacionEnProceso(postulaciones: Postulacion[], empresa: string): Postulacion | undefined {
@@ -71,7 +80,8 @@ export interface Cola {
 
 /**
  * Las mejores vacantes para hoy: sin las que conviene descartar, con un tope por plataforma y hasta completar cada meta
- * (empleos y proyectos freelance por separado). Las que no tienen análisis suficiente van al final: se pueden revisar,
+ * (empleos y proyectos freelance por separado). La mitad de los empleos se aparta para los que llena la extensión, si
+ * los hay: los que se llenan a mano pueden puntuar más alto y dejar el día sin nada que enviar en minutos. Las que no tienen análisis suficiente van al final: se pueden revisar,
  * pero no desplazan a las que sí encajan.
  */
 export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacion[], ajustes: AjustesCola, hoy: Date): Cola {
@@ -84,22 +94,27 @@ export function armarCola(vacantes: VacantePuntuada[], postulaciones: Postulacio
   const candidatas = vacantes
     .filter((v) => v.prioridad.recomendacion !== "descartar")
     .sort((a, b) => (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
-  for (const v of candidatas) {
-    if (tomadas.empleo >= faltan.empleo && tomadas.proyecto >= faltan.proyecto) break;
+  const tomar = (v: VacantePuntuada) => {
     const tipo = v.vacante.tipo === "proyecto" ? "proyecto" : "empleo";
-    if (tomadas[tipo] >= faltan[tipo]) continue;
+    if (tomadas[tipo] >= faltan[tipo] || items.includes(v)) return;
     // Una sola vacante por empresa, y ninguna donde ya tienes un proceso abierto.
     const empresa = tipo === "empleo" ? mismaEmpresa(v.vacante.empresa) : "";
-    if (empresa && (empresas.has(empresa) || postulacionEnProceso(postulaciones, empresa))) continue;
+    if (empresa && (empresas.has(empresa) || postulacionEnProceso(postulaciones, empresa))) return;
     const n = porFuente.get(v.vacante.fuente) ?? 0;
-    if (n >= ajustes.topePorFuente) continue;
+    if (n >= ajustes.topePorFuente) return;
     porFuente.set(v.vacante.fuente, n + 1);
     tomadas[tipo]++;
     if (empresa) empresas.add(empresa);
     items.push(v);
+  };
+  const apartados = Math.ceil(faltan.empleo / 2);
+  for (const v of candidatas) {
+    if (tomadas.empleo >= apartados) break;
+    if (v.vacante.tipo !== "proyecto" && v.prioridad.valor !== null && laLlenaLaExtension(v.vacante)) tomar(v);
   }
+  candidatas.forEach(tomar);
   // Primero los empleos: es a lo que vienes; las propuestas freelance son el extra.
-  items.sort((a, b) => Number(a.vacante.tipo === "proyecto") - Number(b.vacante.tipo === "proyecto"));
+  items.sort((a, b) => Number(a.vacante.tipo === "proyecto") - Number(b.vacante.tipo === "proyecto") || (b.prioridad.valor ?? -1) - (a.prioridad.valor ?? -1));
   return {
     items,
     enviadasHoy: hechas.empleos + hechas.freelance,

@@ -33,6 +33,22 @@ describe("cola diaria", () => {
     expect(cola.items.map((x) => x.vacante.empresa)).toEqual(["Acme 2"]);
   });
 
+  it("aparta la mitad del día para las que llena la extensión, aunque otras puntúen más", () => {
+    const aMano = Array.from({ length: 10 }, (_, i) => vp(`m${i}`, "getonboard"));
+    const llenables = Array.from({ length: 4 }, (_, i) => vp(`g${i}`, "greenhouse", "Requisitos: Node.js, PostgreSQL, Docker, Kafka y Redis."));
+    expect(Math.max(...llenables.map((x) => x.prioridad.valor!))).toBeLessThan(aMano[0].prioridad.valor!);
+    const cola = armarCola([...aMano, ...llenables], [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(cola.items.map((x) => x.vacante.fuente)).toEqual(["getonboard", "getonboard", "getonboard", "greenhouse", "greenhouse", "greenhouse"]);
+    // Sin ninguna que llenar, el día se completa con las demás.
+    expect(armarCola(aMano, [], { metaDiaria: 6, metaFreelance: 0, topePorFuente: 10 }, HOY).items).toHaveLength(6);
+  });
+
+  it("los tableros de una misma empresa cuentan como una", () => {
+    const de = (id: string, empresa: string) => ({ ...vp(id, "greenhouse"), vacante: { ...vp(id, "greenhouse").vacante, empresa } });
+    const cola = armarCola([de("1", "Spin - Job Board"), de("2", "Job Board Spin"), de("3", "Spin Careers"), de("4", "Clara")], [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 10 }, HOY);
+    expect(cola.items).toHaveLength(2);
+  });
+
   it("no pasa del tope por plataforma y reparte entre fuentes", () => {
     const vacantes = [vp("a", "remotive"), vp("b", "remotive"), vp("c", "remotive"), vp("d", "getonboard")];
     const cola = armarCola(vacantes, [], { metaDiaria: 10, metaFreelance: 0, topePorFuente: 2 }, HOY);
