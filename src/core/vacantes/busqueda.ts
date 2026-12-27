@@ -216,14 +216,19 @@ const NIVEL_ALTO = /\b(senior|sr|staff|principal|lead|l[ií]der|head|architect|a
 /** Puestos que dirigen a otros equipos o áreas técnicas. «Account Manager» o «Product Manager» no son un nivel. */
 const NIVEL_DIRECCION = /\b((engineering|development|software|data|it|technology) (manager|director)|director|vp|vice president|cto|gerente|principal|staff|head of)\b/;
 const PRACTICAS = /\b(intern|internship|trainee|practicante|practicas|pasante|pasantia|becari[oa])\b/;
-const NIVEL_ENTRADA = /\b(junior|jr|intern|internship|trainee|practicante|practicas|pasante|pasantia|becari[oa]|entry level|entry-level)\b/;
+/** Vacantes para quien empieza: «New Grad», «Inicio de Carrera». «Trainer for IT Graduates» no lo es: da clase a egresados. */
+const RECIEN_EGRESADO = /\b(new[ -]grad(uate)?s?|recent graduates?|graduate (program(me)?|engineer|developer|analyst)|early[ -]careers?|inicio de carrera|recien (egresad|graduad|titulad)[oa]s?)\b/;
+const NIVEL_ENTRADA = new RegExp(`\\b(junior|jr|intern|internship|trainee|practicante|practicas|pasante|pasantia|becari[oa]|entry level|entry-level)\\b|${RECIEN_EGRESADO.source}`);
+/** Oficios ajenos a la tecnología. «Marketing Data Engineer» sí es técnico: por eso el título tampoco debe nombrar uno de TITULO_TECNICO. */
+const OTRO_OFICIO = /\b(marketing|sales|ventas|vendas|account (executive|manager)|business development|recruiter|recruiting|reclutador[a]?|talent (acquisition|attraction)|people partner|human resources|recursos humanos|legal|counsel|abogad[oa]|accountant|contador[a]?|construction|partnerships?|customer (success|happiness)|copywriter|gtm|go-to-market)\b/;
+const TITULO_TECNICO = /\b(technical account manager|engineer|engineering|ingenier[oa]|developer|desarrollador[a]?|programador[a]?|programmer|software|backend|back-end|frontend|front-end|full[ -]?stack|devops|sre|qa|sdet|data|datos|architect|arquitect[oa])\b/;
 
 /**
  * Identifica con qué CV y respuestas se calculó un puntaje: si cambian, las vacantes guardadas se vuelven a puntuar.
  * FNV-1a de 32 bits: basta para detectar cambios, no es criptográfico.
  */
 /** Súbela cuando cambie cómo se puntúa: las vacantes guardadas se vuelven a puntuar solas. */
-const VERSION_PUNTAJE = 9;
+const VERSION_PUNTAJE = 10;
 
 /** Reglas del radar que no aplican al ordenar vacantes (ver detectarAlertas). */
 const OMITIR_EN_BUSQUEDA = ["sin-rango-salarial"] as const;
@@ -296,6 +301,13 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
     const nombres = lenguajes.slice(0, 3).map((h) => h.label).join(", ");
     factores.push(`Pide como requisito ${nombres} y tu CV no tiene ${lenguajes.length === 1 ? "ese lenguaje" : "ninguno de esos lenguajes"} (tope 40)`);
   }
+  // A quien es de tecnología, un puesto de marketing o ventas no le sirve aunque nombre su base de datos («Product
+  // Marketing Manager - PostgreSQL»), salvo que su CV tenga un puesto de ese oficio.
+  const oficio = tecnico ? otroOficio(v.titulo, cvTexto) : undefined;
+  if (oficio) {
+    tope = Math.min(tope, 20);
+    factores.push(`Es un puesto de otro oficio («${oficio}») que no está en tu CV (tope 20)`);
+  }
   // Lo que reste después (idioma, país, sueldo) baja desde el tope, no desde una afinidad inflada.
   valor = Math.min(valor, tope);
   if (ajuste?.puntos) {
@@ -327,6 +339,9 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   } else if (anios !== undefined && NIVEL_ALTO.test(tituloPlegado) && anios < 4) {
     tope = Math.min(tope, 40);
     factores.push(`Pide nivel senior y tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (tope 40)`);
+  } else if (anios !== undefined && RECIEN_EGRESADO.test(tituloPlegado) && anios >= 2) {
+    tope = Math.min(tope, 20);
+    factores.push(`Es para recién egresados y ya tienes ${anios} años de experiencia (tope 20)`);
   } else if (anios !== undefined && PRACTICAS.test(tituloPlegado) && anios >= 1) {
     tope = Math.min(tope, 45);
     factores.push(`Es una práctica o beca y ya tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (tope 45)`);
@@ -394,6 +409,15 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   if (recomendacion === "postular" && valor < 70) recomendacion = "revisar";
   if (recomendacion !== "descartar" && valor < 25) recomendacion = "descartar";
   return { vacante: v, resumen, prioridad: { valor, recomendacion, factores } };
+}
+
+/** El oficio ajeno a la tecnología que nombra el título, si tu CV no tiene un puesto así (los puestos van en renglones cortos). */
+function otroOficio(titulo: string, cvTexto: string): string | undefined {
+  const t = prep(titulo).folded;
+  const oficio = OTRO_OFICIO.exec(t)?.[0];
+  if (!oficio || TITULO_TECNICO.test(t)) return undefined;
+  const loTienes = cvTexto.split("\n").some((l) => l.trim().length <= 80 && prep(l).folded.includes(oficio));
+  return loTienes ? undefined : oficio;
 }
 
 /** El puesto se llama como alguno de tu CV: comparten una palabra que no es genérica ni de nivel. */

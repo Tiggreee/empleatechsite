@@ -290,6 +290,28 @@ describe("casos encontrados con datos reales", () => {
     expect(conJava.prioridad.factores.join(" ")).not.toMatch(/tope 40/);
   });
 
+  it("una vacante para recién egresados no sale en la lista de quien ya tiene experiencia, y sí en la de quien empieza", () => {
+    const cv = "Backend Developer\nJava, Spring Boot, Kafka, React, PostgreSQL y Docker.";
+    const descripcion = "Java, Spring Boot, Kafka, React, PostgreSQL and Docker.";
+    const con = (titulo: string, aniosExperiencia: number) => puntuar(v({ titulo, descripcion }), cv, { ...RESPUESTAS_VACIAS, aniosExperiencia }, AHORA).prioridad;
+    for (const titulo of ["AI-Native Engineer, New Grad (Ingeniero/a de Software AI-Native — Inicio de Carrera) - Mexico City (Hybrid)", "Software Engineer - Recién egresados", "Early Career Software Engineer"]) {
+      expect(con(titulo, 2.5).recomendacion, titulo).toBe("descartar");
+      expect(con(titulo, 0).recomendacion, titulo).not.toBe("descartar");
+      expect(pasaFiltros(v({ titulo }), { soloRemoto: false, paises: [], ocultarEntrada: true }).ok, titulo).toBe(false);
+    }
+    expect(con("Backend Engineer", 2.5).recomendacion).not.toBe("descartar");
+  });
+
+  it("un puesto de marketing o ventas no le sale a quien programa, aunque nombre su base de datos", () => {
+    const cv = "Backend Developer\nJava, Spring Boot, Kafka, React, PostgreSQL y Docker. Construí un tablero interno con reportes mensuales para el equipo de marketing.";
+    const descripcion = "Java, Spring Boot, Kafka, React, PostgreSQL and Docker.";
+    const de = (titulo: string, texto = cv) => puntuar(v({ titulo, descripcion }), texto, RESPUESTAS_VACIAS, AHORA).prioridad.recomendacion;
+    for (const t of ["Product Marketing Manager - PostgreSQL(Remote)", "Construction Administrator", "Manager, GTM Analytics", "Account Executive"]) expect(de(t), t).toBe("descartar");
+    for (const t of ["Marketing Data Engineer", "Technical Account Manager", "Sales Engineer", "Backend Developer, Legal Tech", "Fullstack QA Engineer (Web) Middle [Customer Service]"]) expect(de(t), t).not.toBe("descartar");
+    // Quien ya tuvo ese puesto sí lo ve.
+    expect(de("Product Marketing Manager - PostgreSQL(Remote)", `Product Marketing Manager\n${cv}`)).not.toBe("descartar");
+  });
+
   it("busca con todas tus herramientas: HTML, CSS y JavaScript también, aunque los menciones menos", () => {
     const cv = "Java, Java, Java. Spring Boot, Spring Boot. Kafka, Kafka. React, React. Kotlin. PostgreSQL. Python. HTML, CSS y JavaScript.";
     expect(terminosDelCv(cv)).toEqual(expect.arrayContaining(["html", "css", "javascript"]));
