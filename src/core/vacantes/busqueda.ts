@@ -149,6 +149,26 @@ function claveDeProyecto(busqueda: string): string[] {
   return clave ? [clave] : [];
 }
 
+/** Herramientas del catálogo en una palabra («java», «sap»): el título de la vacante muchas veces no las nombra. */
+const ALIAS_SIMPLES = new Set(SKILLS.filter((sk) => CATEGORIAS_TECNICAS.has(sk.cat) || CATEGORIAS_OFICIO.has(sk.cat)).flatMap((sk) => sk.aliases).filter((a) => !a.includes(" ")));
+
+/**
+ * «Java Software Engineer» también es un «Software Engineer» cuya descripción pide Java: el título debe decir el puesto
+ * y la descripción, la herramienta. Una herramienta suelta («java») se sigue buscando solo en el título.
+ */
+function coincidePorDescripcion(v: Vacante, busqueda: string, titulo: Set<string>): boolean {
+  const t = tokens(busqueda).filter((w) => !NIVELES.has(w));
+  const esHerramienta = (w: string, i: number) => ALIAS_SIMPLES.has(w) || ALIAS_COMPUESTOS.has(`${w} ${t[i + 1]}`) || ALIAS_COMPUESTOS.has(`${t[i - 1]} ${w}`);
+  const herramientas = t.filter(esHerramienta);
+  const puesto = t.filter((w, i) => !esHerramienta(w, i));
+  if (!herramientas.length || !puesto.length) return false;
+  const propias = puesto.filter((w) => !GENERICAS.has(w));
+  const esElPuesto = propias.length ? propias.every((w) => titulo.has(w)) : titulo.has("software") && (titulo.has("engineer") || titulo.has("developer"));
+  if (!esElPuesto) return false;
+  const descripcion = new Set(tokens(v.descripcion));
+  return herramientas.every((w) => titulo.has(w) || descripcion.has(w));
+}
+
 /**
  * Una búsqueda coincide si todas sus palabras importantes aparecen (en cualquier orden) en el título o las etiquetas.
  * Basta con que coincida una de las búsquedas. Los proyectos freelance se titulan por lo que hay que construir
@@ -161,7 +181,8 @@ export function coincidePalabras(v: Vacante, palabras: string[]): boolean {
     const t = tokens(p);
     const especificas = t.filter((w) => !GENERICAS.has(w));
     const requeridas = v.tipo === "proyecto" ? claveDeProyecto(p) : especificas.length ? especificas : t;
-    return requeridas.length > 0 && requeridas.every((w) => texto.has(w));
+    if (requeridas.length > 0 && requeridas.every((w) => texto.has(w))) return true;
+    return v.tipo !== "proyecto" && coincidePorDescripcion(v, p, texto);
   });
 }
 

@@ -60,6 +60,7 @@ describe("cola diaria", () => {
     expect(cola.items.filter((v) => v.vacante.tipo === "proyecto")).toHaveLength(3);
     expect(cola.items.filter((v) => v.vacante.tipo !== "proyecto")).toHaveLength(9);
     expect(cola.faltanHoy).toBe(12);
+    expect(cola.items.slice(0, 9).every((v) => v.vacante.tipo !== "proyecto")).toBe(true);
 
     // Lo enviado hoy se descuenta de su propia meta: una propuesta en Freelancer.com no cuenta como empleo.
     let tracker = crear([], { empresa: "Cliente", puesto: "API", url: "https://www.freelancer.com/projects/nodejs/x" }, HOY, "f1");

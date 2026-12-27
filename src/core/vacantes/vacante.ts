@@ -20,6 +20,9 @@ export const FUENTES = [
 ] as const;
 export type FuenteId = (typeof FUENTES)[number];
 
+/** Tableros propios de cada empresa: solo publican lo que sigue abierto y su formulario lo llena la extensión. */
+export const FUENTES_DE_EMPRESAS = ["greenhouse", "lever", "ashby"] as const satisfies readonly FuenteId[];
+
 /** Sistemas de reclutamiento (ATS) que reconocemos por la URL para llenar su formulario más adelante. */
 export type Ats = "greenhouse" | "lever" | "ashby" | "workday" | "smartrecruiters" | "icims" | "workable" | "bamboohr" | "recruitee" | "teamtailor";
 
@@ -35,6 +38,8 @@ export interface SalarioVacante {
 
 /** Días que una vacante por revisar se sigue mostrando desde que se publicó. */
 export const DIAS_VIGENCIA = 30;
+/** En los tableros de empresas, días sin volver a verla para darla por cerrada. La búsqueda es diaria. */
+export const DIAS_SIN_VERLA = 3;
 
 /** Una vacante ya normalizada, sin importar de qué plataforma venga. */
 export interface Vacante {

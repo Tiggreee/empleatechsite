@@ -98,6 +98,17 @@ describe("filtros y duplicados", () => {
     expect(coincidePalabras(v({ titulo: "JavaScript Developer" }), ["java"])).toBe(false);
   });
 
+  it("el título dice el puesto y la descripción la herramienta: «Software Engineer» que pide Java", () => {
+    const con = (titulo: string, descripcion: string, busca: string) => coincidePalabras(v({ titulo, descripcion }), [busca]);
+    expect(con("Software Engineer II", "Java y Kafka.", "Java Software Engineer")).toBe(true);
+    expect(con("Desarrollador de Software", "Spring Boot y SQL.", "Spring Boot Developer")).toBe(true);
+    expect(con("Full Stack Engineer", "Java y React.", "Java Full Stack Developer")).toBe(true);
+    expect(con("Software Engineer", "Ruby on Rails.", "Java Software Engineer")).toBe(false);
+    expect(con("Data Engineer", "Java y Spark.", "Java Software Engineer")).toBe(false);
+    expect(con("Sales Manager", "Vendemos un curso de Java.", "Java")).toBe(false);
+    expect(con("Contador General", "Manejo de SAP.", "Contador SAP")).toBe(true);
+  });
+
   it("solo remoto y países permitidos", () => {
     expect(pasaFiltros(v({ modalidad: "presencial" }), { soloRemoto: true, paises: [] }).ok).toBe(false);
     expect(pasaFiltros(v({ modalidad: "remoto", paises: ["US"] }), { soloRemoto: true, paises: ["MX"] })).toEqual({ ok: false, motivo: "solo para US" });
