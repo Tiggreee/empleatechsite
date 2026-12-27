@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import Avance from "@/components/Avance";
 import BorrarDatos from "@/components/BorrarDatos";
 import { cvActivo } from "@/core/perfil/perfil";
 import { ETIQUETA_RECOMENDACION, ordenarPorPrioridad } from "@/core/seguimiento/prioridad";
 import { accionesDeHoy, brechasFrecuentes, generarInsights } from "@/core/seguimiento/panel";
-import { estadisticas } from "@/core/seguimiento/seguimiento";
+import { META_POSTULACIONES, estadisticas } from "@/core/seguimiento/seguimiento";
 import { TONO_RECOMENDACION } from "@/features/analizar/ResultadoAnalisis";
 import { useDatosApp } from "@/storage/hooks";
 import { Aviso, Encabezado, EnlaceBoton, Estadistica, Insignia, Tarjeta } from "@/ui/ui";
@@ -44,6 +45,7 @@ export default function Panel() {
   }, [lista, ahora, cv]);
 
   const { stats, hoy, insights, top, brechas } = datos;
+  const juntando = stats.postuladas < META_POSTULACIONES;
   const analizadas = lista.filter((p) => p.oferta).length;
   const empezando = !cv || lista.length === 0;
   const etapas: { etiqueta: string; n: number; tasa?: number | null }[] = [
@@ -68,10 +70,12 @@ export default function Panel() {
         </section>
       )}
 
-      <section aria-label="Resumen" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {juntando && <Avance enviadas={stats.postuladas} entrevistas={stats.entrevistas} ofertas={stats.ofertas} className="mb-3" />}
+
+      <section aria-label="Resumen" className={`grid grid-cols-2 gap-3 ${juntando ? "" : "sm:grid-cols-4"}`}>
         <Estadistica etiqueta="Guardadas" valor={stats.porEstado.guardada} />
-        <Estadistica etiqueta="Postuladas" valor={stats.postuladas} />
-        <Estadistica etiqueta="Tasa de entrevista" valor={pct(stats.tasaEntrevista)} pista={stats.postuladas === 0 ? "Aún sin postulaciones" : `${stats.postuladas} postulaciones`} />
+        {!juntando && <Estadistica etiqueta="Postuladas" valor={stats.postuladas} />}
+        {!juntando && <Estadistica etiqueta="Tasa de entrevista" valor={pct(stats.tasaEntrevista)} pista={`${stats.postuladas} postulaciones`} />}
         <Estadistica etiqueta="Afinidad promedio" valor={stats.scorePromedio === null ? "—" : `${stats.scorePromedio}%`} />
       </section>
 
@@ -145,11 +149,8 @@ export default function Panel() {
         </Tarjeta>
       </div>
 
-      <Tarjeta titulo="Embudo" className="mt-6" acciones={<Link href="/resultados" className="text-xs text-cian underline underline-offset-4">Qué te funciona</Link>}>
-        {stats.postuladas === 0 ? (
-          <p className="text-sm text-tenue">Cuando envíes tu primera postulación, aquí verás cuántas llegan a entrevista y a oferta.</p>
-        ) : (
-          <>
+      {!juntando && (
+        <Tarjeta titulo="Embudo" className="mt-6" acciones={<Link href="/resultados" className="text-xs text-cian underline underline-offset-4">Qué te funciona</Link>}>
             <ul className="space-y-2" aria-label="Postulaciones enviadas por etapa alcanzada">
               {etapas.map((e) => (
                 <li key={e.etiqueta} className="flex items-center gap-3 text-sm">
@@ -168,9 +169,8 @@ export default function Panel() {
               {stats.enEspera} esperando respuesta · {stats.cerradasSinEntrevista} cerrada{stats.cerradasSinEntrevista === 1 ? "" : "s"} sin entrevista
               {stats.diasPromedioRespuesta !== null && ` · ${stats.diasPromedioRespuesta} días en promedio a la entrevista`}. Cuenta lo que alcanzó cada postulación, aunque hoy esté cerrada.
             </p>
-          </>
-        )}
-      </Tarjeta>
+        </Tarjeta>
+      )}
 
       <div className="mt-6">
         <BorrarDatos />

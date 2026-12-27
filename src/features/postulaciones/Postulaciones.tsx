@@ -1,9 +1,10 @@
 ﻿"use client";
 
 import { useMemo, useState, type ChangeEvent } from "react";
+import Avance from "@/components/Avance";
 import CamposOferta from "@/components/CamposOferta";
 import { ordenarPorPrioridad, prioridad } from "@/core/seguimiento/prioridad";
-import { ESTADOS, ETIQUETA_ESTADO, crear, estadisticas, exportarCSV, exportarJSON, fusionar, importarJSON, type Postulacion } from "@/core/seguimiento/seguimiento";
+import { ESTADOS, ETIQUETA_ESTADO, META_POSTULACIONES, crear, estadisticas, exportarCSV, exportarJSON, fusionar, importarJSON, type Postulacion } from "@/core/seguimiento/seguimiento";
 import { useDatosApp } from "@/storage/hooks";
 import { Aviso, Boton, Encabezado, EnlaceBoton, Estadistica, Vacio } from "@/ui/ui";
 import TarjetaPostulacion from "./TarjetaPostulacion";
@@ -30,6 +31,7 @@ export default function Postulaciones() {
   const [msg, setMsg] = useState<{ tono: "ok" | "riesgo"; texto: string } | null>(null);
 
   const stats = useMemo(() => estadisticas(lista, ahora), [lista, ahora]);
+  const juntando = stats.postuladas < META_POSTULACIONES;
   const filtradas = useMemo(() => {
     const q = buscar.trim().toLowerCase();
     return lista.filter((p) => (!q || `${p.empresa} ${p.puesto}`.toLowerCase().includes(q)) && !(ocultarCerradas && p.estado === "rechazada"));
@@ -74,11 +76,17 @@ export default function Postulaciones() {
       />
 
 
-      <section aria-label="Resumen" className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {juntando && <Avance enviadas={stats.postuladas} entrevistas={stats.entrevistas} ofertas={stats.ofertas} className="mb-3" />}
+
+      <section aria-label="Resumen" className={`grid grid-cols-2 gap-3 ${juntando ? "" : "sm:grid-cols-5"}`}>
         <Estadistica etiqueta="Total" valor={stats.total} />
-        <Estadistica etiqueta="Postuladas" valor={stats.postuladas} />
-        <Estadistica etiqueta="Tasa de entrevista" valor={pct(stats.tasaEntrevista)} />
-        <Estadistica etiqueta="Días a la entrevista" valor={stats.diasPromedioRespuesta === null ? "—" : stats.diasPromedioRespuesta} />
+        {!juntando && (
+          <>
+            <Estadistica etiqueta="Postuladas" valor={stats.postuladas} />
+            <Estadistica etiqueta="Tasa de entrevista" valor={pct(stats.tasaEntrevista)} />
+            <Estadistica etiqueta="Días a la entrevista" valor={stats.diasPromedioRespuesta === null ? "—" : stats.diasPromedioRespuesta} />
+          </>
+        )}
         <Estadistica etiqueta="Seguimientos pendientes" valor={stats.pendientesSeguimiento} tono={stats.pendientesSeguimiento > 0 ? "riesgo" : undefined} />
       </section>
 

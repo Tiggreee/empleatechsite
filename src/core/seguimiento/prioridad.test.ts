@@ -149,13 +149,14 @@ describe("panel: acciones de hoy, brechas e insights", () => {
     expect(generarInsights(l, T0, true).map((i) => i.id)).not.toContain("sin-cv");
   });
 
-  it("insight de 8 postulaciones sin entrevista", () => {
+  it("el aviso de cero entrevistas espera a las primeras 100 postulaciones", () => {
     let l: Postulacion[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 100; i++) {
       l = crear(l, { empresa: `E${i}`, puesto: "p" }, T0, `id${i}`);
       l = marcarPostulada(l, `id${i}`, [...SELLO_ITEMS], T0);
     }
     expect(generarInsights(l, dias(2), true).map((i) => i.id)).toContain("sin-entrevistas");
+    expect(generarInsights(l.slice(1), dias(2), true).map((i) => i.id)).not.toContain("sin-entrevistas");
   });
 
   it("lista vacía no genera insights salvo el del CV", () => {

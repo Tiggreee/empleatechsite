@@ -1,5 +1,5 @@
 import { prioridad } from "./prioridad";
-import { estadisticas, siguienteAccion, type Postulacion, type Tono } from "./seguimiento";
+import { META_POSTULACIONES, estadisticas, siguienteAccion, type Postulacion, type Tono } from "./seguimiento";
 
 export interface AccionHoy {
   id: string;
@@ -72,8 +72,8 @@ export function generarInsights(lista: Postulacion[], ahora: Date, tieneCv: bool
     });
   }
 
-  if (stats.postuladas >= 8 && stats.tasaEntrevista === 0) {
-    out.push({ id: "sin-entrevistas", tono: "urgente", titulo: "8 o más postulaciones sin una sola entrevista", detalle: "Revisa que tu CV use las mismas palabras que las ofertas y que estés postulando a puestos con afinidad alta." });
+  if (stats.postuladas >= META_POSTULACIONES && stats.tasaEntrevista === 0) {
+    out.push({ id: "sin-entrevistas", tono: "urgente", titulo: `${stats.postuladas} postulaciones y falta la primera entrevista`, detalle: "Revisa que tu CV use las mismas palabras que las ofertas y que estés postulando a puestos con afinidad alta." });
   }
 
   const conScore = lista.filter((p) => p.postuladaEn && p.score !== undefined);

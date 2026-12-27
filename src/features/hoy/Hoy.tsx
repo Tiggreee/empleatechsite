@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { cvActivo } from "@/core/perfil/perfil";
 import { ETIQUETA_RECOMENDACION } from "@/core/seguimiento/prioridad";
-import { SELLO_ITEMS, analizarOferta, crear, marcarPostulada } from "@/core/seguimiento/seguimiento";
+import { META_POSTULACIONES, SELLO_ITEMS, analizarOferta, crear, marcarPostulada } from "@/core/seguimiento/seguimiento";
 import { armarCola } from "@/core/vacantes/cola";
 import { esFuenteFreelance } from "@/core/vacantes/fuentes";
 import { MODALIDAD, TONO_RECOMENDACION, avisoExtension, cambiarEstadoVacante, hace, nombreFuente, pedir, salario, type DatosVacantes, type Guardada } from "@/features/vacantes/cliente";
@@ -103,6 +103,7 @@ export default function Hoy() {
       ? armarCola(datos.vacantes, postulaciones, { metaDiaria: prefs.metaDiaria, metaFreelance: conFreelance ? prefs.metaFreelance : 0, topePorFuente: prefs.topePorFuente }, ahora)
       : null;
   const meta = cola ? cola.empleos.meta + cola.freelance.meta : 0;
+  const enviadasEnTotal = postulaciones.filter((p) => p.postuladaEn).length;
   const avance = cola && meta ? Math.min(100, Math.round((cola.enviadasHoy / meta) * 100)) : 0;
   const pendientes = cola?.items.length ?? 0;
   const fecha = ahora?.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
@@ -153,6 +154,13 @@ export default function Hoy() {
                 Ajustar meta
               </button>
             </p>
+            {enviadasEnTotal < META_POSTULACIONES && (
+              <p className="mt-1 text-sm">
+                <Link href="/panel" className="underline underline-offset-4">
+                  Llevas {enviadasEnTotal} de tus primeras {META_POSTULACIONES}
+                </Link>
+              </p>
+            )}
           </div>
         )}
       </section>

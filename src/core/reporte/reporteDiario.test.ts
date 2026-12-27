@@ -38,16 +38,17 @@ describe("reporte diario", () => {
 
   it("el correo dice cuándo (hora de México), cómo y cuántas, y lista las trabadas con su liga", () => {
     const c = correoDelReporte(armarReporte(postulaciones, bitacora, DESDE, HASTA), "https://empleatech.site");
-    expect(c.asunto).toBe("EmpleaTech · 18 de diciembre: 1 postulación enviada");
+    expect(c.asunto).toBe("EmpleaTech · 18 de diciembre: llevas 2 de 100 postulaciones, 1 de hoy");
     expect(c.texto).toContain("- 09:12 · Senior Backend Engineer en Clara · se envió sola, con respuestas de tu IA");
     expect(c.texto).toContain(`- IC4 Sr Software Engineer en Spin: Este formulario pide captcha. ${SPIN}`);
     expect(c.texto).toContain("https://empleatech.site/hoy");
+    expect(c.texto).toContain("Llevas 2 de tus primeras 100 postulaciones.");
     expect(c.html).toContain("<strong>Senior Backend Engineer</strong> en Clara");
   });
 
   it("un día sin envíos también llega, para que sepas que la app sigue viva", () => {
     const c = correoDelReporte(armarReporte([], [], DESDE, HASTA), "https://empleatech.site");
-    expect(c.asunto).toBe("EmpleaTech · 18 de diciembre: hoy no salió ninguna postulación");
+    expect(c.asunto).toBe("EmpleaTech · 18 de diciembre: llevas 0 de 100 postulaciones");
     expect(c.texto).toContain("Enviadas: 0\n- Ninguna.");
   });
 
