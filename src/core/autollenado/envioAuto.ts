@@ -1,7 +1,7 @@
 /**
  * Cuándo puede enviarse solo un formulario y con qué límites. Si algo no está claro, no se envía: queda para ti.
  */
-import { escanear, verificar } from "./dom";
+import { cvAdjunto, verificar } from "./dom";
 
 export const TOPE_DIARIO = 10;
 /** Los primeros envíos los apruebas con un clic; después puedes activar el automático. */
@@ -51,8 +51,7 @@ export function decidirEnvio(raiz: ParentNode, host: string, estado: EstadoEnvio
   if (raiz.querySelector(CAPTCHA)) return no("Este formulario pide captcha.");
   const faltan = verificar(raiz).length;
   if (faltan) return no(`Faltan ${faltan} campos obligatorios.`);
-  const cv = escanear(raiz).find((c) => c.campo === "cv");
-  if (!(cv?.el as HTMLInputElement | undefined)?.files?.length) return no("No quedó adjunto el CV.");
+  if (!cvAdjunto(raiz)) return no("Falta el CV.");
   const botones = botonesDeEnvio(raiz);
   if (botones.length !== 1) return no("No identifico con certeza el botón de enviar.");
   return { puede: true, boton: botones[0] };

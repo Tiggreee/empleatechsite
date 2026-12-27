@@ -90,6 +90,7 @@ test.describe("Extensión de Chrome", () => {
     expect(await ats.locator("#resume").evaluate((i: HTMLInputElement) => i.files?.[0]?.name)).toBe("CV - Ana Torres.pdf");
     await expect(ats.getByText("Para Senior Backend Developer (Node.js) en Wizeline.")).toBeVisible();
     await expect(ats.getByText("Te falta 1 obligatorio (marcados en rojo):")).toBeVisible();
+    await expect(ats.getByText(/Llené|Adjunté|Este lo envías tú/)).toHaveCount(0);
     await expect(ats.locator("#q3")).toHaveAttribute("data-empleatech-falta", "1");
 
     // 3) Lo que falta lo contestas tú; el panel lo confirma y ofrece enviar. La primera vez, con tu aprobación.

@@ -40,6 +40,16 @@ describe("envío automático", () => {
     expect(decidirEnvio(document, HOST, estado).puede).toBe(false);
   });
 
+  it("reconoce el CV cuando Greenhouse ya quitó el campo y dejó solo el nombre del archivo", () => {
+    const zona = (etiqueta: string) => `<div class="file-upload" role="group"><div>${etiqueta}</div><div class="file-upload__wrapper"><div class="file-upload__filename">Ana.pdf</div></div></div>`;
+    formulario(zona("Resume/CV*"));
+    document.getElementById("cv")!.remove();
+    expect(decidirEnvio(document, HOST, estado).puede).toBe(true);
+    formulario(zona("Cover Letter"));
+    document.getElementById("cv")!.remove();
+    expect(decidirEnvio(document, HOST, estado)).toEqual({ puede: false, motivo: "Falta el CV." });
+  });
+
   it("respeta el tope diario y los sitios permitidos", () => {
     expect(decidirEnvio(document, HOST, { ...estado, enviadasHoy: TOPE_DIARIO }).puede).toBe(false);
     expect(decidirEnvio(document, "www.linkedin.com", estado).puede).toBe(false);
@@ -142,6 +152,21 @@ describe("buscadores de Greenhouse (react-select junto a la lista de países del
     expect(await elegirSugerencias(document, datos, 500)).toBe(1);
     expect(delTelefono()).toBe(false);
     expect(document.querySelector(".select__single-value")?.textContent).toBe("Morelia, Michoacán, Mexico");
+  });
+
+  it("si el primer clic no elige porque la lista se redibujó, vuelve a intentar", async () => {
+    const { campo } = montar();
+    let clics = 0;
+    campo.addEventListener("input", () => {
+      campo.setAttribute("aria-controls", "lista-loc");
+      if (document.getElementById("lista-loc") || !campo.value) return;
+      document.body.insertAdjacentHTML("beforeend", `<div id="lista-loc" role="listbox"><div role="option">Morelia, Michoacán, Mexico</div></div>`);
+      document.querySelector("#lista-loc [role='option']")?.addEventListener("click", () => {
+        if (++clics === 2) campo.closest(".select__control")?.insertAdjacentHTML("afterbegin", `<div class="select__single-value">Morelia, Michoacán, Mexico</div>`);
+      });
+    });
+    expect(await elegirSugerencias(document, datos, 500)).toBe(1);
+    expect(clics).toBe(2);
   });
 
   it("lo escrito sin elegir no cuenta, y la pregunta aparece una sola vez y con su nombre", () => {

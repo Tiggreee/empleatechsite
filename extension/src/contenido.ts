@@ -56,7 +56,7 @@ async function anotar(url: string) {
 async function enviar(p: Panel, supervisada: boolean, sola = false) {
   const estado = await leerEstado();
   const d = decidirEnvio(document, location.hostname, estado);
-  if (!d.puede) return p.mostrar(`<p class="error">No lo envié. ${esc(d.motivo)}</p>`);
+  if (!d.puede) return p.mostrar(`<p class="error">No se envió. ${esc(d.motivo)}</p>`);
   await anotar(location.href);
   modoPendiente = sola ? "automatica" : "aprobada";
   const conIa = supervisada && conRespuestasIa();
@@ -124,7 +124,7 @@ function avisarRepetida(p: Panel, envio: Envio) {
   p.boton("Sí se envió: registrarla", () => void avisarEnvio(location.href, document.title, "manual"));
   p.boton(
     "No se envió: permitir reenviar",
-    () => void leerBitacora().then((b) => chrome.storage.local.set({ [CLAVE_BITACORA]: b.filter((e) => !misma(e.url, location.href)) })).then(() => revisar(p, 0)),
+    () => void leerBitacora().then((b) => chrome.storage.local.set({ [CLAVE_BITACORA]: b.filter((e) => !misma(e.url, location.href)) })).then(() => revisar(p)),
     false,
   );
 }
@@ -142,7 +142,8 @@ async function ofrecerEnvio(p: Panel) {
   // Se agrega debajo: arriba sigue la lista de lo que falta.
   if (!d.puede) {
     void avisarTrabada(d.motivo);
-    return p.agregar(`<p>Este lo envías tú. ${esc(d.motivo)}</p>`);
+    // Los obligatorios que faltan ya están en la lista de arriba.
+    return verificar(document).length ? undefined : p.agregar(`<p>${esc(d.motivo)}</p>`);
   }
   const hoy = `Van ${estado.enviadasHoy} de ${TOPE_DIARIO} hoy.`;
   if (conRespuestasIa() && estado.iaAprobadas < SUPERVISADAS_IA) {
@@ -158,17 +159,17 @@ async function ofrecerEnvio(p: Panel) {
   if (!estado.auto) {
     p.agregar(`<p class="ok">Listo para enviar. ${hoy}</p>`);
     p.boton("Enviar", () => void enviar(p, false));
-    return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => revisar(p, 0)), false);
+    return p.boton("Activar envío automático", () => void guardarEstado({ ...estado, auto: true }).then(() => revisar(p)), false);
   }
   p.agregar(`<p class="ok">Se envía solo en ${ESPERA_MS / 1000} segundos. ${hoy}</p>`);
   cuentaRegresiva = setTimeout(() => void enviar(p, false, true), ESPERA_MS);
   p.boton("Cancelar", () => {
     clearTimeout(cuentaRegresiva);
-    p.mostrar(`<p>Cancelado. Este lo envías tú.</p>`);
+    p.mostrar(`<p>Envío cancelado.</p>`);
   });
   p.boton("Apagar el automático", () => {
     clearTimeout(cuentaRegresiva);
-    void guardarEstado({ ...estado, auto: false }).then(() => revisar(p, 0));
+    void guardarEstado({ ...estado, auto: false }).then(() => revisar(p));
   }, false);
 }
 
@@ -207,15 +208,16 @@ async function avisarTrabada(motivo: string) {
   await mensaje({ tipo: "trabada" }).catch(() => undefined);
 }
 
-function revisar(p: Panel, llenados: number) {
+/** El panel solo dice qué falta y qué sigue: no presume lo que llenó. */
+function revisar(p: Panel) {
   clearTimeout(cuentaRegresiva);
   const faltan = verificar(document);
   const resumen = faltan.length
     ? `Te falta${faltan.length === 1 ? "" : "n"} ${faltan.length} obligatorio${faltan.length === 1 ? "" : "s"} (marcados en rojo):`
     : "Todo lo obligatorio está listo.";
-  p.mostrar(`<p class="${faltan.length ? "" : "ok"}">${llenados ? `Llené ${llenados} campo${llenados === 1 ? "" : "s"}. ` : ""}${resumen}</p>`);
+  p.mostrar(`<p class="${faltan.length ? "" : "ok"}">${resumen}</p>`);
   p.faltantes(faltan);
-  p.boton("Volver a revisar", () => revisar(p, 0), false);
+  p.boton("Volver a revisar", () => revisar(p), false);
   void ofrecerEnvio(p);
 }
 
@@ -226,14 +228,12 @@ async function llenar(p: Panel) {
     enProceso = r.enProceso;
     vacanteActual = r.vacante;
     const res = llenarFormulario(document, r.datos, { cv: aArchivo(r.archivos.cv), carta: aArchivo(r.archivos.carta) });
-    const sugeridos = await elegirSugerencias(document, r.datos);
-    const listas = await elegirListas(document, r.datos);
+    await elegirSugerencias(document, r.datos);
+    await elegirListas(document, r.datos);
     const ia = await responderAbiertas(p, r);
-    revisar(p, res.filter((x) => x.estado === "llenado").length + sugeridos + listas + ia);
-    if (ia) p.anteponer(`<p>Tu IA escribió ${ia} respuesta${ia === 1 ? "" : "s"} (en amarillo). Revísala${ia === 1 ? "" : "s"}: si cambias algo, lo aprendo.</p>`);
-    const cv = res.find((x) => x.campo === "cv");
-    if (cv?.estado === "llenado") p.anteponer(`<p>Adjunté ${r.vacante ? "tu CV a medida" : "tu CV"}: ${esc(r.archivos.cv?.nombre ?? "")}. No subas otro.</p>`);
-    else if (cv?.estado === "ya-tenia") p.anteponer(`<p class="error">El CV ya tenía un archivo y no lo cambié. Revisa que sea el que quieres.</p>`);
+    revisar(p);
+    if (ia) p.anteponer(`<p>En amarillo: ${ia} respuesta${ia === 1 ? "" : "s"} escrita${ia === 1 ? "" : "s"} con IA. Revísala${ia === 1 ? "" : "s"}.</p>`);
+    if (res.find((x) => x.campo === "cv")?.estado === "ya-tenia") p.anteponer(`<p class="error">Ya había un CV adjunto. Revisa que sea el que quieres.</p>`);
     if (r.vacante) p.anteponer(`<p>Para <strong>${esc(r.vacante.titulo)}</strong> en ${esc(r.vacante.empresa)}.</p>`);
     vigilarEnvio(p);
   } catch (e) {
@@ -336,7 +336,7 @@ function iniciar() {
 function ofrecer() {
   panel = new Panel();
   const p = panel;
-  p.mostrar(`<p>Llenamos este formulario con tu perfil, tu CV y tu carta para esta vacante. Si está completo, se puede enviar desde aquí.</p>`);
+  p.mostrar(`<p>Usa tu perfil, tu CV y tu carta para esta vacante.</p>`);
   p.boton("Llenar con EmpleaTech", () => void llenar(p));
   enCola ??= mensaje<boolean>({ tipo: "en-cola" }).catch(() => false);
   void enCola.then((si) => {
@@ -351,7 +351,7 @@ function activar() {
   // En los marcos sin campos no se dice nada; el aviso sale una sola vez, en la página principal.
   if (window.top !== window) return;
   panel = new Panel();
-  panel.mostrar(`<p>No veo campos en esta página. Abre el formulario de postulación y vuelve a hacer clic en el icono.</p>`);
+  panel.mostrar(`<p>Esta página no tiene campos. Abre el formulario de postulación y vuelve a hacer clic en el icono.</p>`);
   panel.boton("Buscar otra vez", () => {
     panel?.cerrar();
     activar();
@@ -365,7 +365,7 @@ async function vigilarSinFormulario() {
   setTimeout(() => {
     if (panel) return;
     panel = new Panel();
-    panel.mostrar(`<p class="error">No encuentro el formulario. La vacante pudo haber cerrado.</p>`);
+    panel.mostrar(`<p class="error">Aquí no hay formulario. La vacante pudo haber cerrado.</p>`);
     const seguir = () => void mensaje({ tipo: "cola-enviada" }).catch(() => undefined);
     panel.boton("Quitarla de mi lista y seguir", () => void mensaje({ tipo: "evento", cuerpo: { tipo: "cerrada", url } }).catch(() => undefined).then(seguir));
     panel.boton("Solo seguir", seguir, false);
