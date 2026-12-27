@@ -234,6 +234,15 @@ function tieneValor(c: Control): boolean {
   return ((c.el as HTMLInputElement).value ?? "").trim() !== "";
 }
 
+/** ¿El formulario ya tiene tu CV? Greenhouse quita el campo al recibir el archivo y deja solo su nombre. */
+export function cvAdjunto(raiz: ParentNode): boolean {
+  if (escanear(raiz).some((c) => c.campo === "cv" && tieneValor(c))) return true;
+  return Array.from(raiz.querySelectorAll(".file-upload")).some((zona) => {
+    const nombre = zona.querySelector(".file-upload__filename");
+    return texto(nombre) !== "" && clasificar(limpiar(texto(zona).replace(texto(nombre), " ")), {}) === "cv";
+  });
+}
+
 function adjuntar(input: HTMLInputElement, archivo: File): boolean {
   try {
     const vista = input.ownerDocument.defaultView as (Window & typeof globalThis) | null;
@@ -337,11 +346,21 @@ export async function elegirSugerencias(doc: Document, d: DatosAutollenado, espe
       opciones = propias();
     }
     const con = (f: (s: string) => boolean) => opciones.find((o) => f(normalizarEtiqueta(texto(o))));
-    const opcion = (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? con((s) => paises.some((p) => s.includes(p))) ?? opciones[0];
-    if (opcion) {
-      opcion.click();
-      llenos++;
-    } else asignarValor(c.el, "");
+    const elegir = () => (aprendida ? con((s) => s === normalizarEtiqueta(aprendida)) : undefined) ?? con((s) => paises.some((p) => s.includes(p))) ?? opciones[0];
+    // La lista se redibuja mientras llegan resultados y el clic puede caer en una opción que ya no existe: se confirma
+    // que quedó elegida y, si no, se intenta con la lista de ese momento.
+    let elegida = false;
+    for (let intento = 0; !elegida && intento < 3; intento++) {
+      if (intento) opciones = propias();
+      const opcion = elegir();
+      if (!opcion) break;
+      if (intento) await pulsar(opcion);
+      else opcion.click();
+      await esperar(200);
+      elegida = tieneValor(c);
+    }
+    if (elegida) llenos++;
+    else asignarValor(c.el, "");
   }
   return llenos;
 }
