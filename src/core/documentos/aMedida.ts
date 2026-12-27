@@ -104,8 +104,9 @@ function resumenAMedida(p: PerfilJson, enfasis: string[], anios: number | undefi
         ? ` con ${anios} año${anios === 1 ? "" : "s"} de experiencia`
         : ` with ${anios} year${anios === 1 ? "" : "s"} of experience`
       : "";
-  const en = top.length ? (idioma === "es" ? ` en ${lista(top, idioma)}` : ` in ${lista(top, idioma)}`) : "";
-  const primera = `${quien}${exp}${en}.`;
+  // Los años son de toda tu trayectoria: van aparte de las herramientas, para no afirmar «N años en Kafka» si no lo dijiste.
+  const con = top.length ? (idioma === "es" ? ` Trabaja con ${lista(top, idioma)}.` : ` Works with ${lista(top, idioma)}.`) : "";
+  const primera = `${quien}${exp}.${con}`;
   const propio = p.basics.summary?.trim();
   // El resumen propio se conserva completo; la primera línea solo pone al frente lo que busca esta vacante.
   if (propio) return `${primera} ${propio}`;
@@ -149,9 +150,10 @@ function carta(p: PerfilJson, o: OfertaParaDocs, c: ContextoCarta): string {
 
   const top = c.enfasis.slice(0, 3);
   const exp = c.anios && c.anios > 0 ? (es ? `${c.anios} año${c.anios === 1 ? "" : "s"} de experiencia` : `${c.anios} year${c.anios === 1 ? "" : "s"} of experience`) : "";
-  let intro = es ? `Me interesa mucho la vacante de ${o.titulo}.` : `I'm excited to apply for the ${o.titulo} role.`;
-  if (exp && top.length) intro += es ? ` Tengo ${exp} trabajando con ${lista(top, c.idioma)}.` : ` I bring ${exp} working with ${lista(top, c.idioma)}.`;
-  else if (top.length) intro += es ? ` Tengo experiencia directa con ${lista(top, c.idioma)}.` : ` I have hands-on experience with ${lista(top, c.idioma)}.`;
+  let intro = es ? `Me postulo a la vacante de ${o.titulo}.` : `I'm applying for the ${o.titulo} role.`;
+  // Años y herramientas en frases separadas: tus años totales no son años con cada herramienta.
+  if (exp) intro += es ? ` Tengo ${exp}.` : ` I have ${exp}.`;
+  if (top.length) intro += es ? ` Trabajo con ${lista(top, c.idioma)}.` : ` I work with ${lista(top, c.idioma)}.`;
   partes.push(intro);
 
   const logros = logrosRelevantes(p, c);
@@ -200,13 +202,13 @@ function propuesta(p: PerfilJson, o: OfertaParaDocs, c: ContextoCarta): string {
   const top = c.enfasis.slice(0, 3);
   const partes: Parte[] = [];
 
-  // Lo primero que ve el cliente en la vista previa: que leíste su proyecto y que es lo tuyo.
-  const encaje = top.length ? (es ? ` Trabajo con ${lista(top, c.idioma)}` : ` I work with ${lista(top, c.idioma)}`) : "";
-  const anios = c.anios && c.anios > 0 ? (es ? ` y llevo ${c.anios} año${c.anios === 1 ? "" : "s"} en el área` : ` and have ${c.anios} year${c.anios === 1 ? "" : "s"} of experience`) : "";
+  // Lo primero que ve el cliente en la vista previa: su proyecto y con qué trabajas. Sin afirmar nada que tu CV no diga.
+  const encaje = top.length ? (es ? ` Trabajo con ${lista(top, c.idioma)}.` : ` I work with ${lista(top, c.idioma)}.`) : "";
+  const anios = c.anios && c.anios > 0 ? (es ? ` Tengo ${c.anios} año${c.anios === 1 ? "" : "s"} de experiencia.` : ` I have ${c.anios} year${c.anios === 1 ? "" : "s"} of experience.`) : "";
   partes.push({
     texto: es
-      ? `Hola, leí tu proyecto «${o.titulo}» y es el tipo de trabajo que hago.${encaje}${encaje ? `${anios}.` : ""}`
-      : `Hi, I read your project "${o.titulo}" and it's exactly the kind of work I do.${encaje}${encaje ? `${anios}.` : ""}`,
+      ? `Hola, te escribo por tu proyecto «${o.titulo}».${encaje}${anios}`
+      : `Hi, I'm writing about your project "${o.titulo}".${encaje}${anios}`,
     prescindible: 0,
   });
 

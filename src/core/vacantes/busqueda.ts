@@ -6,6 +6,7 @@ import { ETIQUETAS, type Respuestas } from "../perfil/respuestas";
 import { detectarAlertas } from "../radar/radar";
 import { prioridadDeResumen, type Prioridad } from "../seguimiento/prioridad";
 import type { Consulta, ContextoFuente, FuenteVacantes } from "./fuentes";
+import { lugarSinPais } from "./paises";
 import { claveDuplicado, type FuenteId, type Vacante } from "./vacante";
 
 export interface ResultadoFuente {
@@ -66,6 +67,17 @@ const CATEGORIAS_HERRAMIENTA = new Set<Categoria>(["lenguaje", "backend", "front
 /** Lo técnico que puede pedir una vacante: las herramientas más nube y DevOps. */
 const CATEGORIAS_TECNICAS = new Set<Categoria>([...CATEGORIAS_HERRAMIENTA, "cloud", "devops"]);
 
+/** Lo que solo aparece en un CV de tecnología. Excel, CRM o soporte los usa cualquiera. */
+const CATEGORIAS_SOLO_TI = new Set<Categoria>(["lenguaje", "backend", "frontend", "cloud", "ia"]);
+/** Herramientas de quien no trabaja en tecnología: ventas, contabilidad, atención a clientes, logística… */
+const CATEGORIAS_OFICIO = new Set<Categoria>(["negocio", "datos"]);
+
+/** Si el CV es de tecnología: de eso depende qué cuenta como «lo que pide el puesto». */
+export function esCvTecnico(cvTexto: string): boolean {
+  const { folded } = prep(cvTexto);
+  return SKILLS.filter((sk) => CATEGORIAS_SOLO_TI.has(sk.cat) && findMentions(folded, cvTexto, sk).length).length >= 2;
+}
+
 /** En qué se enfoca una herramienta: Spring Boot → backend. Los lenguajes no dicen enfoque por sí solos. */
 const ENFOQUE: Partial<Record<Categoria, string>> = { backend: "backend", frontend: "frontend", datos: "data", ia: "machine learning" };
 
@@ -76,10 +88,14 @@ const ENFOQUE: Partial<Record<Categoria, string>> = { backend: "backend", fronte
  */
 export function terminosDelCv(cvTexto: string, max = Infinity): string[] {
   const { folded } = prep(cvTexto);
-  const tuyas = SKILLS.filter((sk) => CATEGORIAS_HERRAMIENTA.has(sk.cat))
+  const tecnico = esCvTecnico(cvTexto);
+  const tuyas = SKILLS.filter((sk) => (tecnico ? CATEGORIAS_HERRAMIENTA : CATEGORIAS_OFICIO).has(sk.cat))
     .map((sk) => ({ sk, n: findMentions(folded, cvTexto, sk).length }))
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n);
+  const terminos = tuyas.slice(0, max).map((x) => x.sk.aliases[0] ?? x.sk.label);
+  // Saber Excel no vuelve «data» a quien lleva la contabilidad.
+  if (!tecnico) return terminos;
   // El enfoque es lo que domina: mencionar PostgreSQL no vuelve «data» a quien hace backend.
   const porEnfoque = new Map<string, number>();
   for (const x of tuyas) {
@@ -90,18 +106,30 @@ export function terminosDelCv(cvTexto: string, max = Infinity): string[] {
   const enfoques = [...porEnfoque].filter(([, n]) => n * 2 >= tope).map(([e]) => e);
   if (enfoques.includes("backend") && enfoques.includes("frontend")) enfoques.push("fullstack");
   // El primer alias es como se escribe en las vacantes («spring boot»); la etiqueta es para mostrar («REST / APIs»).
-  return [...tuyas.slice(0, max).map((x) => x.sk.aliases[0] ?? x.sk.label), ...enfoques];
+  return [...terminos, ...enfoques];
 }
 
 /**
  * Palabras de una búsqueda: las tuyas más las herramientas de tu CV. Las fuentes solo consultan las primeras 3, así que
- * `vuelta` rota cuáles van primero: cada búsqueda prueba otras sin hacer más consultas.
+ * `vuelta` rota cuáles van primero: cada búsqueda prueba otras sin hacer más consultas. La primera siempre es el puesto
+ * que buscas.
  */
 export function palabrasDeLaBusqueda(palabras: string[], herramientas: string[], vuelta: number): string[] {
   const todas = normalizarPalabras([...palabras, ...herramientas]);
   if (!todas.length) return todas;
-  const k = (Math.max(0, Math.floor(vuelta)) * 3) % todas.length;
-  return [...todas.slice(k), ...todas.slice(0, k)];
+  const [puesto, ...resto] = todas;
+  if (!resto.length) return todas;
+  const tandas = Math.ceil(resto.length / 2);
+  const k = (Math.max(0, Math.floor(vuelta)) % tandas) * 2;
+  return [puesto, ...resto.slice(k), ...resto.slice(0, k)];
+}
+
+/**
+ * Qué tanda toca: avanza con cada hora y también con cada día. Contando solo horas, la búsqueda diaria (siempre a la
+ * misma hora) avanzaba 24 tandas de golpe y con 12 o 16 palabras volvía a caer en las mismas: las demás nunca se buscaban.
+ */
+export function vueltaDe(ahora: Date): number {
+  return Math.floor(ahora.getTime() / 86_400_000) + ahora.getUTCHours();
 }
 
 /** La palabra más específica de una búsqueda («Desarrolladora Backend» → «backend»), para APIs que filtran por etiqueta. */
@@ -164,6 +192,9 @@ export function deduplicar(vacantes: Vacante[]): Vacante[] {
 // Puntaje
 
 const NIVEL_ALTO = /\b(senior|sr|staff|principal|lead|l[ií]der|head|architect|arquitect[oa])\b/;
+/** Puestos que dirigen a otros equipos o áreas técnicas. «Account Manager» o «Product Manager» no son un nivel. */
+const NIVEL_DIRECCION = /\b((engineering|development|software|data|it|technology) (manager|director)|director|vp|vice president|cto|gerente|principal|staff|head of)\b/;
+const PRACTICAS = /\b(intern|internship|trainee|practicante|practicas|pasante|pasantia|becari[oa])\b/;
 const NIVEL_ENTRADA = /\b(junior|jr|intern|internship|trainee|practicante|practicas|pasante|pasantia|becari[oa]|entry level|entry-level)\b/;
 
 /**
@@ -171,7 +202,7 @@ const NIVEL_ENTRADA = /\b(junior|jr|intern|internship|trainee|practicante|practi
  * FNV-1a de 32 bits: basta para detectar cambios, no es criptográfico.
  */
 /** Súbela cuando cambie cómo se puntúa: las vacantes guardadas se vuelven a puntuar solas. */
-const VERSION_PUNTAJE = 7;
+const VERSION_PUNTAJE = 9;
 
 /** Reglas del radar que no aplican al ordenar vacantes (ver detectarAlertas). */
 const OMITIR_EN_BUSQUEDA = ["sin-rango-salarial"] as const;
@@ -214,14 +245,27 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   const factores = [...base.factores];
   // La afinidad se mide sobre lo que pide la vacante. Si no pide herramientas técnicas (solo inglés, liderazgo,
   // negociación…), un 100 no dice que el puesto sea para ti: así salía «Partner Development Manager» primero.
-  const herramientas = new Set(analisis.hallazgos.filter((h) => CATEGORIAS_TECNICAS.has(h.cat)).map((h) => h.id)).size;
+  // A quien no es de tecnología se le mide con las herramientas de su oficio.
+  const tecnico = esCvTecnico(cvTexto);
+  const cuentan = analisis.hallazgos.filter((h) => CATEGORIAS_TECNICAS.has(h.cat) || (!tecnico && CATEGORIAS_OFICIO.has(h.cat)));
+  const herramientas = new Set(cuentan.map((h) => h.id)).size;
+  const esTuOficio = !tecnico && compartePuesto(v.titulo, cvTexto);
   let tope = 100;
-  if (herramientas === 0) {
+  if (herramientas < 3 && esTuOficio) {
+    tope = 69;
+    factores.push("La oferta dice poco de lo que pide, pero el puesto coincide con tu CV: léela antes (tope 69)");
+  } else if (!tecnico && herramientas < 2) {
+    tope = 15;
+    factores.push("Ni el puesto ni lo que pide coinciden con tu CV (tope 15)");
+  } else if (herramientas === 0) {
     tope = 15;
     factores.push("No pide ninguna herramienta técnica: la afinidad sale de idiomas o habilidades generales (tope 15)");
   } else if (herramientas === 1) {
     tope = 55;
     factores.push("Pide una sola herramienta técnica reconocible: revisa a mano si el puesto es para ti (tope 55)");
+  } else if (herramientas === 2) {
+    tope = 69;
+    factores.push("La oferta menciona solo dos herramientas: léela antes de postular (tope 69)");
   }
   // Si exige lenguajes y no tienes ninguno (ni uno de su familia), que coincidan la base de datos o la nube no la vuelve
   // tuya: así salía «Data API Engineer» de Supabase con 83 pidiendo Haskell y C.
@@ -231,6 +275,8 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
     const nombres = lenguajes.slice(0, 3).map((h) => h.label).join(", ");
     factores.push(`Pide como requisito ${nombres} y tu CV no tiene ${lenguajes.length === 1 ? "ese lenguaje" : "ninguno de esos lenguajes"} (tope 40)`);
   }
+  // Lo que reste después (idioma, país, sueldo) baja desde el tope, no desde una afinidad inflada.
+  valor = Math.min(valor, tope);
   if (ajuste?.puntos) {
     valor += ajuste.puntos;
     factores.push(ajuste.motivo);
@@ -242,6 +288,9 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   if (v.paises.length && respuestas.paisesAutorizado.length && !v.paises.some((p) => respuestas.paisesAutorizado.includes(p))) {
     valor -= 25;
     factores.push(`Pide residir en ${v.paises.slice(0, 4).join(", ")} (−25)`);
+  } else if (!v.paises.length && respuestas.paisesAutorizado.length && lugarSinPais(v.ubicacion)) {
+    tope = Math.min(tope, 55);
+    factores.push(`Es en «${v.ubicacion}»: confirma que aceptan a quien vive en tu país (tope 55)`);
   }
   const s = respuestas.salario;
   if (s && v.salario?.max && v.salario.moneda === s.moneda && v.salario.periodo === s.periodo && v.salario.max < s.monto * 0.8) {
@@ -251,12 +300,24 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   // Nivel del puesto contra tus años de experiencia: los filtros automáticos descartan fuera de rango.
   const anios = respuestas.aniosExperiencia;
   const tituloPlegado = prep(v.titulo).folded;
-  if (anios !== undefined && NIVEL_ALTO.test(tituloPlegado) && anios < 4) {
-    valor -= 10;
-    factores.push(`Pide nivel senior y tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (−10)`);
+  if (anios !== undefined && NIVEL_DIRECCION.test(tituloPlegado) && anios < 6) {
+    tope = Math.min(tope, 24);
+    factores.push(`Es un puesto de dirección y tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (tope 24)`);
+  } else if (anios !== undefined && NIVEL_ALTO.test(tituloPlegado) && anios < 4) {
+    tope = Math.min(tope, 40);
+    factores.push(`Pide nivel senior y tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (tope 40)`);
+  } else if (anios !== undefined && PRACTICAS.test(tituloPlegado) && anios >= 1) {
+    tope = Math.min(tope, 45);
+    factores.push(`Es una práctica o beca y ya tienes ${anios} año${anios === 1 ? "" : "s"} de experiencia (tope 45)`);
   } else if (anios !== undefined && NIVEL_ENTRADA.test(tituloPlegado) && anios >= 4) {
     valor -= 5;
     factores.push(`Es un puesto de entrada y tienes ${anios} años de experiencia (−5)`);
+  }
+  // Si pide bastantes más años de los que tienes, no va entre las primeras aunque coincidan las herramientas.
+  const pedidos = analisis.experiencia?.aniosPedidos;
+  if (anios !== undefined && pedidos && pedidos - anios > 1) {
+    tope = Math.min(tope, 45);
+    factores.push(`Pide ${pedidos} años de experiencia y tienes ${anios} (tope 45)`);
   }
   // Idioma de la vacante contra tu nivel de inglés.
   if (detectarIdioma(prep(`${v.titulo}\n${v.descripcion}`).folded) === "en") {
@@ -313,6 +374,13 @@ export function puntuar(v: Vacante, cvTexto: string, respuestas: Respuestas, aho
   if (recomendacion !== "descartar" && valor < 25) recomendacion = "descartar";
   return { vacante: v, resumen, prioridad: { valor, recomendacion, factores } };
 }
+
+/** El puesto se llama como alguno de tu CV: comparten una palabra que no es genérica ni de nivel. */
+function compartePuesto(titulo: string, cvTexto: string): boolean {
+  const cv = new Set(tokens(cvTexto));
+  return tokens(titulo).some((w) => w.length >= 4 && !GENERICAS.has(w) && !NIVELES.has(w) && !PUESTO_GENERICO.has(w) && cv.has(w));
+}
+const PUESTO_GENERICO = new Set(["manager", "analyst", "asistente", "assistant", "associate", "operations", "remote", "remoto", "team", "services", "service", "business", "product", "project", "data", "mexico", "latam"]);
 
 /** Etiquetas tan generales que no dicen qué habilidad falta. */
 const ETIQUETAS_GENERALES = new Set(["engineering", "software development", "software engineering", "programming", "coding", "web development", "software architecture"]);

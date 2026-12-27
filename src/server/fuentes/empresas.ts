@@ -35,6 +35,8 @@ export function mapearGreenhouse(json: unknown, token: string): Vacante[] {
       const j = obj(x);
       const lugar = str(obj(j.location).name);
       const oficinas = arr(j.offices).map((o) => str(obj(o).name)).filter(Boolean).join(", ");
+      // Manda la ubicación de la vacante. Las oficinas son de la empresa: con ellas, un puesto en Canadá parecía aceptar México.
+      const delPuesto = paisesDeTexto(lugar);
       return crearVacante("greenhouse", {
         idExterno: `${token}/${str(j.id) ?? ""}`,
         titulo: str(j.title) ?? "",
@@ -42,7 +44,7 @@ export function mapearGreenhouse(json: unknown, token: string): Vacante[] {
         ubicacion: lugar,
         // Las empresas marcan «Remote» cuando lo es; una ubicación sin esa palabra es presencial.
         modalidad: modalidadDeTexto(lugar) ?? (lugar ? "presencial" : undefined),
-        paises: paisesDeTexto(lugar, oficinas).paises,
+        paises: delPuesto.paises.length || delPuesto.mundial ? delPuesto.paises : paisesDeTexto(oficinas).paises,
         url: str(j.absolute_url) ?? "",
         ats: "greenhouse",
         descripcion: htmlATexto(decodificarEntidades(str(j.content) ?? "")),

@@ -7,10 +7,22 @@ function aMes(fecha: string): number {
   return a * 12 + ((m || 1) - 1);
 }
 
-/** Años de experiencia según los puestos del CV, sin contar dos veces los que se traslapan; sin fechas, undefined. */
+/** Puestos de tecnología, por su título. */
+const PUESTO_TECNICO =
+  /\b(software|developer|desarrollador\w*|programador\w*|programmer|full ?-?stack|front ?-?end|back ?-?end|devops|sre|web|cloud|data (engineer|scientist)|qa|machine learning|ingenier[oa] de (datos|sistemas|software))\b/;
+
+/**
+ * Años de experiencia según los puestos del CV, sin contar dos veces los que se traslapan; sin fechas, undefined. Si tu
+ * puesto más reciente es de tecnología, solo cuentan los de tecnología: 12 años en atención a clientes no son años de
+ * desarrollo, y decirlo así te pone en vacantes senior y se cae en la entrevista.
+ */
 export function aniosDelCv(p: PerfilJson, ahora: Date): number | undefined {
   const hoy = ahora.getUTCFullYear() * 12 + ahora.getUTCMonth();
-  const rangos = p.work
+  const inicio = (w: PerfilJson["work"][number]) => (w.startDate ? aMes(w.startDate) : -1);
+  const tecnico = (w: PerfilJson["work"][number]) => PUESTO_TECNICO.test(prep(w.position ?? "").folded);
+  const reciente = [...p.work].sort((x, y) => inicio(y) - inicio(x))[0];
+  const puestos = reciente && tecnico(reciente) ? p.work.filter(tecnico) : p.work;
+  const rangos = puestos
     .filter((w) => w.startDate)
     .map((w) => [aMes(w.startDate as string), w.endDate ? aMes(w.endDate) + (w.endDate.length === 4 ? 11 : 0) : hoy] as const)
     .filter(([a, b]) => b >= a)

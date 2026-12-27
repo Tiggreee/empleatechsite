@@ -31,6 +31,13 @@ describe("lo que tu CV ya contesta", () => {
     expect(aniosDelCv({ ...perfil, work: [] }, AHORA)).toBeUndefined();
   });
 
+  it("si hoy trabajas en tecnología, los años en otra área no cuentan; en otros oficios cuentan todos", () => {
+    const cliente = { position: "Customer Service & Sales Lead", startDate: "2012-01", endDate: "2024-08" };
+    const cambio = { ...perfil, work: [{ position: "Software Engineer", startDate: "2024-06" }, cliente] } as typeof perfil;
+    expect(aniosDelCv(cambio, AHORA)).toBe(2);
+    expect(aniosDelCv({ ...perfil, work: [cliente] } as typeof perfil, AHORA)).toBe(12);
+  });
+
   it("nivel de inglés tal como lo escribiste; sin nivel escrito, no se adivina", () => {
     expect(inglesDelCv(perfil)).toBe("intermedio");
     expect(inglesDelCv(conIngles("fluent"))).toBe("avanzado");

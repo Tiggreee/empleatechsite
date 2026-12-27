@@ -55,7 +55,7 @@ describe("documentos a la medida", () => {
     expect(d.cv.work[0].highlights[0]).toMatch(/API de cobros en Node\.js/);
     expect(d.enfasis).toEqual(expect.arrayContaining(["Node.js", "PostgreSQL"]));
     expect(d.brechas).toContain("Kubernetes");
-    expect(d.cv.basics.summary).toMatch(/^Desarrolladora Backend con 8 años de experiencia en .*Node\.js/);
+    expect(d.cv.basics.summary).toMatch(/^Desarrolladora Backend con 8 años de experiencia\. Trabaja con .*Node\.js/);
   });
 
   it("carta en español con empresa, puesto, evidencia real y disponibilidad", () => {
@@ -74,12 +74,25 @@ describe("documentos a la medida", () => {
     expect(d.carta).toMatch(/^Hi Stripe team,/);
     expect(d.carta).toContain("I can start in two weeks.");
     expect(d.carta).not.toMatch(/Diseñé|cobros/);
-    expect(d.cv.basics.summary).toMatch(/with 8 years of experience in/);
+    expect(d.cv.basics.summary).toMatch(/with 8 years of experience\. Works with /);
   });
 
   it("si no declaraste tus años, ningún documento los afirma (sumar puestos de otras áreas sería falso)", () => {
     const d = prepararDocumentos(perfil, OFERTA_ES, sanitizarRespuestas({}), AHORA);
     for (const texto of [d.cv.basics.summary ?? "", d.carta, d.propuesta]) expect(texto).not.toMatch(/\d+ años?/);
+  });
+});
+
+describe("ningún documento afirma lo que no dijiste", () => {
+  it("tus años totales nunca se presentan como años con una herramienta, ni se afirma entusiasmo o lectura por ti", () => {
+    for (const oferta of [OFERTA_ES, OFERTA_EN]) {
+      const d = prepararDocumentos(leerPerfil(CV).perfil, oferta, sanitizarRespuestas({ aniosExperiencia: 8 }), AHORA);
+      for (const texto of [d.cv.basics.summary ?? "", d.carta, d.propuesta]) {
+        expect(texto).toMatch(/8 (años de experiencia|years of experience)\./);
+        expect(texto).not.toMatch(/(experiencia (en|con|trabajando)|experience (in|with|working)) /);
+        expect(texto).not.toMatch(/leí tu|I read your|excited|exactly the kind|tipo de trabajo que hago|hands-on/i);
+      }
+    }
   });
 });
 
@@ -98,7 +111,7 @@ describe("propuesta para proyectos freelance", () => {
 
   it("abre con el proyecto del cliente, muestra evidencia real y un proyecto propio con su enlace", () => {
     const d = prepararDocumentos(perfil, PROYECTO, r, AHORA);
-    expect(d.propuesta).toMatch(/^Hola, leí tu proyecto «API de pagos para tienda en línea»/);
+    expect(d.propuesta).toMatch(/^Hola, te escribo por tu proyecto «API de pagos para tienda en línea»/);
     expect(d.propuesta).toContain("Node.js");
     expect(d.propuesta).toContain("en Acme Pagos diseñé la API de cobros");
     expect(d.propuesta).toContain("Pasarela de cobros");
@@ -117,7 +130,7 @@ describe("propuesta para proyectos freelance", () => {
 
   it("en inglés si el proyecto está en inglés, sin pegar frases del CV en español", () => {
     const d = prepararDocumentos(perfil, { ...PROYECTO, titulo: "Payments API", texto: "We are looking for a developer to build a Node.js API with PostgreSQL that charges cards and sends webhooks to our online store. You will work with our team." }, r, AHORA);
-    expect(d.propuesta).toMatch(/^Hi, I read your project "Payments API"/);
+    expect(d.propuesta).toMatch(/^Hi, I'm writing about your project "Payments API"/);
     expect(d.propuesta).not.toMatch(/diseñé|cobros de/i);
     expect(d.propuesta).toContain("I can start immediately.");
   });

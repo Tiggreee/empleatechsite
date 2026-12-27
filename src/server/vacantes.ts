@@ -14,6 +14,7 @@ import {
   puntuar,
   respuestasParaPuntuar,
   terminosDelCv,
+  vueltaDe,
   type ResultadoFuente,
   type VacantePuntuada,
 } from "@/core/vacantes/busqueda";
@@ -285,8 +286,8 @@ export async function buscarAhora(usuario: string, ahora = new Date()): Promise<
   const ctx = process.env.EMPLEATECH_FUENTES_FALSAS === "1" ? contextoFalso(ahora) : contextoReal(ahora);
   // Sin países declarados se busca con el de tu CV: traer vacantes que piden vivir en otro país solo llena la lista.
   const paraPuntuar = respuestasParaOrdenar(perfil.respuestas, estructuradoDe(cv), ahora);
-  // Se busca alrededor de tus herramientas, no solo de los títulos que escribiste; cada hora rota cuáles van primero.
-  const palabras = palabrasDeLaBusqueda(prefs.palabras, terminosDelCv(cv.texto), ahora.getTime() / 3_600_000);
+  // Se busca alrededor de tus herramientas, no solo de los títulos que escribiste; cada hora y cada día rota cuáles van primero.
+  const palabras = palabrasDeLaBusqueda(prefs.palabras, terminosDelCv(cv.texto), vueltaDe(ahora));
   const { vacantes, reporte } = await buscarVacantes(
     prefs.fuentes.map((f) => ADAPTADORES[f]),
     { ...consultaDe(prefs, paraPuntuar), palabras },
