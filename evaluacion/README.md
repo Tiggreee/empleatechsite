@@ -11,7 +11,8 @@ Medido el 22 de diciembre de 2026 en la computadora de desarrollo (Ryzen 7 PRO 8
   CV; en 8 debe dejar la pregunta para la persona, porque el CV no tiene con qué (C++, Rust, Go, Kubernetes, doctorado,
   agentes de IA, un proyecto con IA).
 - **3 vueltas por pregunta** (60 respuestas), porque la misma pregunta no siempre recibe la misma respuesta.
-- **Calificación a mano** de cada respuesta contra el CV ([calificacion.json](calificacion.json)). Es correcta si
+- **Calificación hecha por un asistente de IA**, no por una persona, de cada respuesta contra el CV
+  ([calificacion.json](calificacion.json)). Es correcta si
   escribe una respuesta que se puede mandar tal cual, o si deja para la persona una pregunta que el CV no contesta.
 
 ## Resultado
